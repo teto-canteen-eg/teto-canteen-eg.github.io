@@ -29,7 +29,7 @@ input.n{width:80px}
 </style>
 </head>
 <body>
-<header><h1>كانتين تيتو <span id="st"></span></h1>
+<header><h1>كانتين تيتو <span id="st"></span><span id="sy" style="font-size:12px;color:#7dd3fc;margin-inline-start:10px"></span></h1>
 <nav id="nav"></nav></header>
 <main id="app"></main>
 <script>
@@ -42,7 +42,7 @@ try{S=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){S=null}
 if(!S)S={menu:MENU0,open:{},log:[],barcodes:{},nextId:100};
 if(!S.exp)S.exp=[];
 var tab='sell',place='',cat='الكل',disc='',sel=PLACES[0],histDay='';
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S));var t=new Date().toLocaleTimeString('ar-EG');document.getElementById('st').textContent='✓ اتحفظ '+t}catch(e){document.getElementById('st').textContent='⚠ فشل الحفظ، اعمل نسخة احتياطية'}}
+function save(){syncSoon();try{localStorage.setItem(KEY,JSON.stringify(S));var t=new Date().toLocaleTimeString('ar-EG');document.getElementById('st').textContent='✓ اتحفظ '+t}catch(e){document.getElementById('st').textContent='⚠ فشل الحفظ، اعمل نسخة احتياطية'}}
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function day(ts){var d=new Date(ts-6*3600*1000);return new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit'}).format(d)}
@@ -186,6 +186,31 @@ function scan(code){
  var n=prompt('باركود جديد '+code+'\nاكتب رقم الصنف:\n'+S.menu.map(function(m,i){return(i+1)+' = '+m.name}).join('\n'));
  var m=S.menu[(+n)-1];if(m){S.barcodes[code]=m.id;save();sell(m)}}
 render();
+
+var SYNC_URL='https://script.google.com/macros/s/AKfycbyAq5uZg4vwP-MgMmNh-uYaNIQhMl_M8c7iknRbzPi9h5O2O37yINFj_V3VVewyC0lZ/exec',SYNC_KEY='b86843a0c35a2a31129c71ea',syncing=false,syncT=null;
+function hhmm(ts){return new Date(ts).toLocaleTimeString('en-GB',{timeZone:'Africa/Cairo',hour:'2-digit',minute:'2-digit'})}
+function rowsFor(d){var r=[];S.log.forEach(function(s){if(day(s.ts)!==d)return;s.items.forEach(function(x){r.push([d,hhmm(s.ts),s.place||'كاش',x.name,x.q,x.price,x.price*x.q,'بيع',s.ts])});if(s.discount)r.push([d,hhmm(s.ts),s.place||'كاش','خصم',1,-s.discount,-s.discount,'بيع',s.ts])});S.exp.forEach(function(e){if(day(e.ts)===d)r.push([d,hhmm(e.ts),'',e.name,1,e.amt,e.amt,'مصروف',e.ts])});return r}
+function syncSt(t){var e=document.getElementById('sy');if(e)e.textContent=t}
+function syncOn(){return SYNC_URL.indexOf('http')===0}
+function syncSoon(){if(!syncOn())return;clearTimeout(syncT);syncT=setTimeout(doSync,1500)}
+function doSync(){
+ if(syncing||!syncOn())return;
+ var syn={};try{syn=JSON.parse(localStorage.getItem('teto_synced')||'{}')}catch(e){}
+ var ds={};S.log.forEach(function(s){ds[day(s.ts)]=1});S.exp.forEach(function(e){ds[day(e.ts)]=1});Object.keys(syn).forEach(function(k){ds[k]=1});
+ var todo=Object.keys(ds).filter(function(d){return JSON.stringify(rowsFor(d))!==(syn[d]||'[]')});
+ if(!todo.length){syncSt('☁ الشيت محدّث');return}
+ syncing=true;syncSt('☁ بيبعت للشيت...');
+ (function next(i){
+  if(i>=todo.length){syncing=false;syncSt('☁ الشيت محدّث');return}
+  var d=todo[i],rows=rowsFor(d),h=JSON.stringify(rows);
+  fetch(SYNC_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:SYNC_KEY,day:d,rows:rows})})
+  .then(function(r){return r.json()}).then(function(j){
+   if(!j.ok)throw 0;
+   if(h==='[]')delete syn[d];else syn[d]=h;
+   localStorage.setItem('teto_synced',JSON.stringify(syn));next(i+1)})
+  .catch(function(){syncing=false;syncSt('☁ مستني النت، هيتبعت بعدين')})
+ })(0)}
+window.addEventListener('online',doSync);setInterval(doSync,60000);setTimeout(doSync,2500);
 </script>
 </body>
 </html>
