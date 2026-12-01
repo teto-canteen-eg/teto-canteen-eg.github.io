@@ -26,6 +26,20 @@ input.n{width:80px}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
 .tabs button{padding:8px 10px;background:#1e293b;border:1px solid #334155;font-size:14px}.tabs button.on{background:#06b6d4;color:#042}
 .muted{opacity:.7;font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:8px}
+.stat{background:#0f172a;border:1px solid #334155;border-radius:10px;padding:8px 10px}
+.stat span{display:block;font-size:12px;opacity:.7;margin-bottom:2px}
+.stat b{font-size:18px;color:#22d3ee;font-weight:700}
+.sect{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+.badge{background:#334155;color:#e2e8f0;border-radius:999px;padding:3px 10px;font-size:12px;white-space:nowrap}
+.soldwrap{max-height:300px;overflow:auto;border:1px solid #334155;border-radius:10px}
+table.sold{width:100%;border-collapse:collapse;font-size:14px}
+table.sold th{font-size:12px;font-weight:600;opacity:.75;padding:7px 10px;text-align:right;background:#0f172a;position:sticky;top:0}
+table.sold td{padding:7px 10px;border-top:1px solid #334155;text-align:right}
+table.sold th:last-child,table.sold td:last-child{text-align:left;font-variant-numeric:tabular-nums}
+table.sold td.q{opacity:.85;width:70px}
+table.sold tfoot th{border-top:2px solid #475569;opacity:1;color:#22d3ee;background:#111c3a;position:static}
+.totline{margin-top:6px;font-size:13px;opacity:.8}
 </style>
 </head>
 <body>
@@ -82,11 +96,24 @@ function endShift(){var r=todayStats(),ex=shExp(),net=r.tot-r.cost-ex;
  S.shifts.push({start:S.shiftAt||0,end:Date.now(),tot:r.tot,cost:r.cost,exp:ex,q:r.q});
  S.shiftAt=Date.now();save();render();alert('الشيفت خلص ✓\nمبيعات: '+r.tot+' ج | الصافي: '+net+' ج\nدلوقتي شيفت جديد من الصفر.')}
 function vSell(){
- var r=todayStats();
- var h='<div class="card"><b>الشيفت الحالي (النهارده)</b><div class="row"><span>المبيعات</span><span class="big">'+money(r.tot)+'</span></div><div class="row"><span>الربح</span><span>'+money(r.tot-r.cost)+'</span></div><div class="row"><span>تكلفة البضاعة</span><span>'+money(r.cost)+'</span></div><div class="row"><span>المصاريف</span><span>'+money(shExp())+'</span></div><div class="row"><span>الصافي بعد المصاريف</span><span>'+money(r.tot-r.cost-shExp())+'</span></div>';
+ var r=todayStats(),ex=shExp(),net=r.tot-r.cost-ex;
+ var h='<div class="card"><b>الشيفت الحالي (النهارده)</b><div class="stats">'
+  +'<div class="stat"><span>المبيعات</span><b>'+money(r.tot)+'</b></div>'
+  +'<div class="stat"><span>الربح</span><b>'+money(r.tot-r.cost)+'</b></div>'
+  +'<div class="stat"><span>تكلفة البضاعة</span><b>'+money(r.cost)+'</b></div>'
+  +'<div class="stat"><span>المصاريف</span><b>'+money(ex)+'</b></div>'
+  +'<div class="stat"><span>الصافي بعد المصاريف</span><b>'+money(net)+'</b></div>'
+  +'</div><div style="margin-top:10px"><button class="red" data-endshift="1">إنهاء الشيفت</button></div></div>';
  var names=Object.keys(r.by).sort(function(a,b){return r.by[b].t-r.by[a].t});
- if(names.length)h+='<b>اللي اتباع النهارده</b>'+names.map(function(n){return'<div class="row"><span>'+esc(n)+' × '+r.by[n].q+'</span><span>'+money(r.by[n].t)+'</span></div>'}).join('');else h+='<p class="muted">مفيش مبيعات في الشيفت ده لسه.</p>';
- h+='<button class="red" data-endshift="1">إنهاء الشيفت</button></div>';
+ var gross=names.reduce(function(t,n){return t+r.by[n].t},0);
+ h+='<div class="card"><div class="sect"><b>اللي اتباع النهارده</b>'+(names.length?'<span class="badge">'+names.length+' صنف · '+r.q+' قطعة</span>':'')+'</div>';
+ if(names.length){
+  h+='<div class="soldwrap"><table class="sold"><thead><tr><th>الصنف</th><th>الكمية</th><th>الإجمالي</th></tr></thead><tbody>'
+   +names.map(function(n){return'<tr><td>'+esc(n)+'</td><td class="q">'+r.by[n].q+'</td><td>'+money(r.by[n].t)+'</td></tr>'}).join('')
+   +'</tbody><tfoot><tr><th>الإجمالي</th><th>'+r.q+'</th><th>'+money(gross)+'</th></tr></tfoot></table></div>';
+  if(gross!==r.tot)h+='<div class="totline">بعد الخصومات: '+money(r.tot)+' ج (الخصم '+money(gross-r.tot)+')</div>';
+ }else h+='<p class="muted">مفيش مبيعات في الشيفت ده لسه.</p>';
+ h+='</div>';
  h+='<div class="tabs"><button class="'+(place===''?'on':'')+'" data-p="">كاش فوري</button>'+PLACES.map(function(p){return'<button class="'+(place===p?'on':'')+'" data-p="'+p+'">'+p+(S.open[p]&&S.open[p].length?' •':'')+'</button>'}).join('')+'</div>';
  h+='<div class="tabs">'+['الكل'].concat(CATS).map(function(c){return'<button class="'+(cat===c?'on':'')+'" data-c="'+c+'">'+c+'</button>'}).join('')+'</div>';
  h+='<div class="grid">'+S.menu.filter(function(m){return cat==='الكل'||m.cat===cat}).map(function(m){return'<button data-s="'+m.id+'">'+esc(m.name)+'<small>'+m.price+' ج</small></button>'}).join('')+'<button class="sec" data-custom="1">صنف خاص</button></div>';
