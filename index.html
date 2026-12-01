@@ -106,19 +106,19 @@ function vSell(){
   +'</div><div style="margin-top:10px"><button class="red" data-endshift="1">إنهاء الشيفت</button></div></div>';
  var names=Object.keys(r.by).sort(function(a,b){return r.by[b].t-r.by[a].t});
  var gross=names.reduce(function(t,n){return t+r.by[n].t},0);
- h+='<div class="card"><div class="sect"><b>اللي اتباع النهارده</b>'+(names.length?'<span class="badge">'+names.length+' صنف · '+r.q+' قطعة</span>':'')+'</div>';
- if(names.length){
-  h+='<div class="soldwrap"><table class="sold"><thead><tr><th>الصنف</th><th>الكمية</th><th>الإجمالي</th></tr></thead><tbody>'
-   +names.map(function(n){return'<tr><td>'+esc(n)+'</td><td class="q">'+r.by[n].q+'</td><td>'+money(r.by[n].t)+'</td></tr>'}).join('')
-   +'</tbody><tfoot><tr><th>الإجمالي</th><th>'+r.q+'</th><th>'+money(gross)+'</th></tr></tfoot></table></div>';
-  if(gross!==r.tot)h+='<div class="totline">بعد الخصومات: '+money(r.tot)+' ج (الخصم '+money(gross-r.tot)+')</div>';
- }else h+='<p class="muted">مفيش مبيعات في الشيفت ده لسه.</p>';
- h+='</div>';
  h+='<div class="tabs"><button class="'+(place===''?'on':'')+'" data-p="">كاش فوري</button>'+PLACES.map(function(p){return'<button class="'+(place===p?'on':'')+'" data-p="'+p+'">'+p+(S.open[p]&&S.open[p].length?' •':'')+'</button>'}).join('')+'</div>';
  h+='<div class="tabs">'+['الكل'].concat(CATS).map(function(c){return'<button class="'+(cat===c?'on':'')+'" data-c="'+c+'">'+c+'</button>'}).join('')+'</div>';
  h+='<div class="grid">'+S.menu.filter(function(m){return cat==='الكل'||m.cat===cat}).map(function(m){return'<button data-s="'+m.id+'">'+esc(m.name)+'<small>'+m.price+' ج</small></button>'}).join('')+'<button class="sec" data-custom="1">صنف خاص</button></div>';
  if(place&&(S.open[place]||[]).length){var its=S.open[place];h+='<div class="card"><b>حساب '+place+'</b>'+its.map(function(x,i){return'<div class="row"><span>'+esc(x.name)+' × '+x.q+'</span><span>'+money(x.price*x.q)+' <button class="red" data-delo="'+esc(place)+'|'+i+'">حذف</button></span></div>'}).join('')+'<div class="row"><b>الإجمالي</b><span class="big">'+money(sum(its))+'</span></div><div class="row"><span>خصم بالجنيه</span><input class="n" id="disc" type="number" value="'+esc(disc)+'"></div><button class="grn" data-co="'+place+'">حاسب '+place+'</button> <button class="red" data-undo="'+place+'">شيل آخر صنف</button></div>'}
  if(!place){var cl=S.log.filter(function(z){return !z.place&&day(z.ts)===day(Date.now())&&z.ts>(S.shiftAt||0)}).slice(-5).reverse();if(cl.length)h+='<div class="card"><b>آخر مبيعات الكاش</b>'+cl.map(function(z){return z.items.map(function(x,i){return'<div class="row"><span>'+esc(x.name)+' × '+x.q+'</span><span>'+money(x.price*x.q)+' <button class="red" data-delit="'+z.ts+'|'+i+'">حذف</button></span></div>'}).join('')}).join('')+'</div>'}
+ h+='<div class="card"><div class="sect"><b>اللي اتباع النهارده</b>'+(names.length?'<span class="badge">'+names.length+' صنف · '+r.q+' قطعة</span>':'')+'</div>';
+ if(names.length){
+  h+='<div class="soldwrap"><table class="sold"><thead><tr><th>الصنف</th><th>الكمية</th><th>الإجمالي</th></tr></thead><tbody>'
+   +names.map(function(n){return'<tr><td>'+esc(n)+'</td><td class="q">'+r.by[n].q+'</td><td>'+money(r.by[n].t)+'</td></tr>'}).join('')
+   +'</tbody></table></div>';
+  h+='<div class="totline"><b>الإجمالي:</b> '+r.q+' قطعة — '+money(gross)+(gross!==r.tot?' · بعد الخصومات '+money(r.tot):'')+'</div>';
+ }else h+='<p class="muted">مفيش مبيعات في الشيفت ده لسه.</p>';
+ h+='</div>';
  h+='<p class="muted">الباركود: امسح بجهاز الاسكان. أول مرة هيسألك الصنف، وبعدها هيبيع على طول.</p>';
  return h}
 function vPlaces(){
