@@ -156,17 +156,33 @@ function vHist(){
  return h}
 function repData(L){var by={},tot=0,cost=0,q=0;L.forEach(function(s){var sc=0;s.items.forEach(function(x){by[x.name]=by[x.name]||{q:0,t:0};by[x.name].q+=x.q;by[x.name].t+=x.price*x.q;q+=x.q;sc+=(x.cost||0)*x.q});tot+=s.total;cost+=sc});return{by:by,tot:tot,cost:cost,q:q}}
 function vRep(){
- var ds=days(),h='';
- var months={};S.log.forEach(function(s){months[day(s.ts).slice(0,7)]=1});
- S.exp.forEach(function(e){months[day(e.ts).slice(0,7)]=1});
+ var dm={};
+ S.log.forEach(function(s){var d=day(s.ts);(dm[d]=dm[d]||{L:[],E:[]}).L.push(s)});
+ S.exp.forEach(function(e){var d=day(e.ts);(dm[d]=dm[d]||{L:[],E:[]}).E.push(e)});
+ var ds=Object.keys(dm).sort().reverse();
+ if(!ds.length)return'<p class="muted">مفيش مبيعات لسه.</p>';
+ function st(l,v,big){return'<div class="stat"><span>'+l+'</span><b'+(big?' style="color:#4ade80"':'')+'>'+money(v)+'</b></div>'}
+ function calc(L,E){var r=repData(L),ex=E.reduce(function(t,e){return t+e.amt},0);return{r:r,ex:ex,profit:r.tot-r.cost,net:r.tot-r.cost-ex}}
+ var h='',months={};
+ ds.forEach(function(d){var m=d.slice(0,7);(months[m]=months[m]||{L:[],E:[]});months[m].L=months[m].L.concat(dm[d].L);months[m].E=months[m].E.concat(dm[d].E)});
  Object.keys(months).sort().reverse().forEach(function(m){
-  var L=S.log.filter(function(s){return day(s.ts).slice(0,7)===m});var r=repData(L);
-  h+='<div class="card"><b>شهر '+m+'</b><div class="row"><span>المبيعات</span><span class="big">'+money(r.tot)+'</span></div><div class="row"><span>الربح التقريبي</span><span>'+money(r.tot-r.cost)+'</span></div><div class="row"><span>القطع</span><span>'+r.q+'</span></div><div class="row"><span>المصاريف</span><span>'+money(S.exp.filter(function(e){return day(e.ts).slice(0,7)===m}).reduce(function(t,e){return t+e.amt},0))+'</span></div><div class="row"><span>الصافي بعد المصاريف</span><span class="big">'+money(r.tot-r.cost-S.exp.filter(function(e){return day(e.ts).slice(0,7)===m}).reduce(function(t,e){return t+e.amt},0))+'</span></div>';
-  var dd={};L.forEach(function(s){var d=day(s.ts);dd[d]=(dd[d]||0)+s.total});
-  Object.keys(dd).sort().reverse().forEach(function(d){h+='<div class="row"><span>'+d+'</span><span>'+money(dd[d])+'</span></div>'});
-  h+='<b>الأصناف</b>';Object.keys(r.by).sort(function(a,b){return r.by[b].t-r.by[a].t}).forEach(function(n){h+='<div class="row"><span>'+esc(n)+' × '+r.by[n].q+'</span><span>'+money(r.by[n].t)+'</span></div>'});
-  h+='</div>'});
- return h||'<p class="muted">مفيش مبيعات لسه.</p>'}
+  var c=calc(months[m].L,months[m].E);
+  h+='<div class="card"><div class="sect"><b>ملخص شهر '+m+'</b><span class="badge">'+c.r.q+' قطعة</span></div><div class="stats">'+st('إجمالي المبيعات',c.r.tot)+st('البضاعة',c.r.cost)+st('الربح',c.profit)+st('المصاريف',c.ex)+st('صافي الربح',c.net,1)+'</div></div>'});
+ h+='<h3 style="margin:16px 4px 4px">التقرير اليومي</h3>';
+ ds.forEach(function(d,i){
+  var o=dm[d],c=calc(o.L,o.E),r=c.r;
+  var names=Object.keys(r.by).sort(function(a,b){return r.by[b].t-r.by[a].t});
+  var pr={};o.L.forEach(function(s){s.items.forEach(function(x){pr[x.name]=(pr[x.name]||0)+(x.price-(x.cost||0))*x.q})});
+  var disc=o.L.reduce(function(t,s){return t+(s.discount||0)},0);
+  h+='<details class="card"'+(i<2?' open':'')+'><summary style="cursor:pointer;font-weight:700;font-size:16px">'+d+' <span class="badge">صافي '+money(c.net)+'</span></summary>';
+  h+='<div class="stats">'+st('إجمالي المبيعات',r.tot)+st('البضاعة',r.cost)+st('الربح',c.profit)+st('المصاريف',c.ex)+st('صافي الربح',c.net,1)+'</div>';
+  h+='<div class="sect" style="margin-top:12px"><b>الأصناف</b><span class="badge">'+r.q+' قطعة</span></div>';
+  if(names.length){h+='<div class="soldwrap"><table class="sold"><thead><tr><th>الصنف</th><th>الكمية</th><th>الربح</th><th>الإجمالي</th></tr></thead><tbody>'+names.map(function(n){return'<tr><td>'+esc(n)+'</td><td class="q">'+r.by[n].q+'</td><td>'+money(pr[n])+'</td><td>'+money(r.by[n].t)+'</td></tr>'}).join('')+'</tbody><tfoot><tr><th>الإجمالي</th><th>'+r.q+'</th><th>'+money(c.profit+disc)+'</th><th>'+money(r.tot+disc)+'</th></tr></tfoot></table></div>';
+   if(disc)h+='<div class="totline">خصومات: '+money(disc)+' (محسوبة في إجمالي المبيعات فوق)</div>'}
+  else h+='<p class="muted">مفيش مبيعات اليوم ده.</p>';
+  if(o.E.length){h+='<div class="sect" style="margin-top:12px"><b>المصاريف</b><span class="badge">'+money(c.ex)+'</span></div>'+o.E.sort(function(a,b){return a.ts-b.ts}).map(function(e){return'<div class="row"><span>'+esc(e.name)+' <small class="muted">'+tm(e.ts)+'</small></span><span>'+money(e.amt)+'</span></div>'}).join('')}
+  h+='</details>'});
+ return h}
 function vMenu(){
  var h='<div class="card"><b>الأصناف والأسعار</b>'+S.menu.map(function(m){return'<div class="row"><span>'+esc(m.name)+'</span><span>بيع <input class="n" type="number" data-pe="'+m.id+'" value="'+m.price+'"> شراء <input class="n" type="number" data-ce="'+m.id+'" value="'+m.cost+'"> <button class="red" data-rm="'+m.id+'">حذف</button></span></div>'}).join('')+'</div>';
  h+='<div class="card"><b>صنف جديد</b><div class="row"><input id="nn" placeholder="الاسم"><select id="nc">'+CATS.map(function(c){return'<option>'+c+'</option>'}).join('')+'</select><input class="n" id="np" type="number" placeholder="بيع"><input class="n" id="nco" type="number" placeholder="شراء"><button class="grn" data-new="1">أضف</button></div></div>';
