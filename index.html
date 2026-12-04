@@ -268,7 +268,7 @@ function csv(){
  return'\ufeff'+rows.map(function(r){return r.map(function(c){return'"'+String(c).replace(/"/g,'""')+'"'}).join(',')}).join('\n')}
 function dl(name,text,type){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:type}));a.download=name;a.click()}
 function vBk(){
- return'<div class="card"><b>الحفظ</b><p>كل حاجة بتتحفظ تلقائي في المتصفح ده على اللابتوب بعد كل عملية. لو مسحت بيانات المتصفح هتضيع، فاعمل نسخة احتياطية كل كام يوم.</p><button data-bk="1">تحميل نسخة احتياطية</button> <button data-csv="1">تحميل المبيعات (شيت Excel/CSV)</button> <button data-copy="1">نسخ مبيعات النهارده</button><p>استرجاع نسخة:</p><input type="file" id="rf" accept=".json"></div>'}
+ return'<div class="card"><b>الحفظ</b><p>كل حاجة بتتحفظ تلقائي في المتصفح ده على اللابتوب بعد كل عملية. لو مسحت بيانات المتصفح هتضيع، فاعمل نسخة احتياطية كل كام يوم.</p><button data-bk="1">تحميل نسخة احتياطية</button> <button data-csv="1">تحميل المبيعات (شيت Excel/CSV)</button> <button data-copy="1">نسخ مبيعات النهارده</button></p><div style="margin-top:14px;border-top:1px solid #ccc;padding-top:10px"><b>تصفير</b><p class="muted">بيمسح المبيعات والتاريخ والتقارير والمصاريف والشيفتات. الأسعار والأصناف والمخزون وعلي الحساب بيفضلوا. بينزل نسخة احتياطية الأول.</p><button class="red" data-reset="1">تصفير المبيعات والتقارير والتاريخ</button></div><p><p>استرجاع نسخة:</p><input type="file" id="rf" accept=".json"></div>'}
 function vStock(){
  var h='<div class="card"><div class="sect"><b>المخزون الحالي</b><span class="badge">القيمة بالتكلفة: '+money(stockValue())+'</span></div>';
  h+=S.menu.map(function(m){var rc=recipeOf(m.id);
@@ -335,6 +335,7 @@ document.getElementById('app').onclick=function(e){
   S.counts.push({ts:Date.now(),diffs:diffs});if(S.counts.length>50)S.counts=S.counts.slice(-50);
   save();render();
   alert(diffs.length?('اتحفظ الجرد ✓\n'+diffs.length+' صنف فيهم فرق:\n'+diffs.map(function(d){return d.name+': متوقع '+d.exp+' فعلي '+d.act+' ('+(d.diff<0?'عجز ':'زيادة ')+Math.abs(d.diff)+')'}).join('\n')):'اتحفظ الجرد ✓\nكل حاجة مظبوطة، مفيش فرق.')}
+ else if(g('data-reset')){if(!confirm('تمسح كل المبيعات والتقارير والتاريخ والمصاريف؟\nهينزل نسخة احتياطية الأول. الأسعار والمخزون وعلي الحساب هيفضلوا.'))return;if(!confirm('متأكد؟ ده مش بيرجع إلا من النسخة الاحتياطية.'))return;dl('teto-canteen-backup-before-reset-'+day(Date.now())+'.json',JSON.stringify(S),'application/json');S.log=[];S.exp=[];S.shifts=[];S.shiftAt=Date.now();try{localStorage.setItem('teto_synced','{}')}catch(e){}save();render();alert('اتصفر ✓')}
  else if(g('data-bk')){dl('teto-canteen-backup-'+day(Date.now())+'.json',JSON.stringify(S),'application/json')}
  else if(g('data-csv')){dl('teto-canteen-sales.csv',csv(),'text/csv')}
  else if(g('data-copy')){var L=S.log.filter(function(s){return day(s.ts)===day(Date.now())});var tx=L.map(function(s){return s.items.map(function(x){return[day(s.ts),s.place||'كاش',x.name,x.q,x.price*x.q].join('\t')}).join('\n')}).join('\n');navigator.clipboard.writeText(tx).then(function(){alert('اتنسخ')})}
