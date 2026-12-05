@@ -289,19 +289,25 @@ function csv(){
 function dl(name,text,type){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:type}));a.download=name;a.click()}
 function vBk(){
  return'<div class="card"><b>الحفظ</b><p>كل حاجة بتتحفظ تلقائي في المتصفح ده على اللابتوب بعد كل عملية. لو مسحت بيانات المتصفح هتضيع، فاعمل نسخة احتياطية كل كام يوم.</p><button data-bk="1">تحميل نسخة احتياطية</button> <button data-csv="1">تحميل المبيعات (شيت Excel/CSV)</button> <button data-copy="1">نسخ مبيعات النهارده</button></p><div style="margin-top:14px;border-top:1px solid #ccc;padding-top:10px"><b>تصفير</b><p class="muted">بيمسح المبيعات والتاريخ والتقارير والمصاريف والشيفتات. الأسعار والأصناف والمخزون وعلي الحساب بيفضلوا. بينزل نسخة احتياطية الأول.</p><button class="red" data-reset="1">تصفير المبيعات والتقارير والتاريخ</button></div><p><p>استرجاع نسخة:</p><input type="file" id="rf" accept=".json"></div>'}
+function stockPieces(){var n=0;S.menu.forEach(function(m){if(recipeOf(m.id))return;var q=stk(m.id);if(q!=null)n+=q});return n}
 function vStock(){
- var h='<div class="card"><div class="sect"><b>المخزون الحالي</b><span class="badge">القيمة بالتكلفة: '+money(stockValue())+'</span></div>';
+ var pieces=stockPieces();
+ var h='<div class="card"><div class="sect"><b>المخزون الحالي</b><span class="badge">'+pieces+' قطعة</span></div>';
+ h+='<div class="stats"><div class="stat"><span>إجمالي قيمة البضاعة في المخزن</span><b style="color:#4ade80">'+money(stockValue())+'</b></div><div class="stat"><span>أصناف متتبعة</span><b>'+S.menu.filter(function(m){return !recipeOf(m.id)&&stk(m.id)!=null}).length+'</b></div><div class="stat"><span>إجمالي القطع</span><b>'+pieces+'</b></div></div>';
+ h+='<p class="muted">القيمة = الكمية × سعر الشراء لكل صنف. الأصناف اللي «مش متتبع» مالهاش كمية، فمش داخلة في الإجمالي.</p>';
+ h+='<div class="soldwrap" style="max-height:none"><table class="sold"><thead><tr><th>الصنف</th><th>الكمية</th><th>سعر الشراء</th><th>القيمة</th><th></th></tr></thead><tbody>';
  h+=S.menu.map(function(m){var rc=recipeOf(m.id);
   if(rc){var tg=item(rc.to),old=S.stock[m.id];
-   return'<div class="row"><span>'+esc(m.name)+'</span><span class="muted">بينزل من مخزون «'+esc(tg.name)+'» ×'+rc.per
+   return'<tr><td>'+esc(m.name)+'</td><td class="q">—</td><td>—</td><td>—</td><td class="muted">بينزل من «'+esc(tg.name)+'» ×'+rc.per
     +(old!=null?' <button class="red" data-untrk="'+m.id+'">امسح الرقم القديم ('+old+')</button>':'')
-    +'</span></div>'}
-  var q=stk(m.id);
-  return'<div class="row"><span>'+esc(m.name)+'</span><span>'
-   +(q==null?'<span class="muted">مش متتبع</span> ':'<b'+(q<=5?' style="color:#f87171"':'')+'>'+q+(q<=5?' ⚠':'')+'</b> ')
-   +'<button class="grn" data-in="'+m.id+'">وارد +</button>'
+    +'</td></tr>'}
+  var q=stk(m.id),v=q==null?null:q*(m.cost||0);
+  return'<tr><td>'+esc(m.name)+'</td><td class="q">'
+   +(q==null?'<span class="muted">مش متتبع</span>':'<b'+(q<=5?' style="color:#f87171"':'')+'>'+q+(q<=5?' ⚠':'')+'</b>')
+   +'</td><td>'+(m.cost||0)+' ج</td><td>'+(v==null?'—':money(v))+'</td><td><button class="grn" data-in="'+m.id+'">وارد +</button>'
    +(q==null?'':' <button class="red" data-untrk="'+m.id+'">إيقاف التتبع</button>')
-   +'</span></div>'}).join('');
+   +'</td></tr>'}).join('');
+ h+='</tbody><tfoot><tr><th>الإجمالي</th><th>'+pieces+'</th><th></th><th>'+money(stockValue())+'</th><th></th></tr></tfoot></table></div>';
  h+='<p class="muted">البيع بينقص المخزون لوحده والمرتجع بيرجعه. زرار "وارد" لما تشتري بضاعة جديدة، أو اعمل جرد تحت وهو اللي هيظبط الأرقام. الاندومي الدبل بينزل من مخزون الاندومي العادي ×2.</p></div>';
  h+='<div class="card"><b>جرد جديد</b><p class="muted">عد القطع اللي قدامك فعلا واكتب العدد. اللي تسيبه فاضي يفضل زي ما هو. لما تحفظ، المخزون يتحدث والفرق يتسجل تحت.</p>';
  h+=S.menu.filter(function(m){return !recipeOf(m.id)}).map(function(m){var q=stk(m.id);return'<div class="row"><span>'+esc(m.name)+(q==null?'':' <span class="muted">في السيستم '+q+'</span>')+'</span><input class="n" type="number" min="0" data-cnt="'+m.id+'" placeholder="'+(q==null?'—':q)+'"></div>'}).join('');
