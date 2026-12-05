@@ -66,6 +66,7 @@ if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function day(ts){var d=new Date(ts-6*3600*1000);return new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit'}).format(d)}
 function tm(ts){return new Date(ts).toLocaleTimeString('ar-EG',{timeZone:'Africa/Cairo',hour:'2-digit',minute:'2-digit'})}
+function tsOfDay(d){var t=Date.parse(d+'T10:00:00+02:00');return isNaN(t)?Date.now():t}
 function sum(a){return(a||[]).reduce(function(t,x){return t+x.price*x.q},0)}
 function money(n){return n+' ج'}
 function item(id){return S.menu.find(function(m){return m.id===id})}
@@ -249,10 +250,13 @@ function vRep(){
  S.buy.forEach(function(b){var d=day(b.ts);(dm[d]=dm[d]||{L:[],E:[],B:[]});(dm[d].B=dm[d].B||[]).push(b)});
  var ds=Object.keys(dm).sort().reverse();
  var accLine=accTot()>0?'<div class="card"><div class="sect"><b>علي الحساب (لسه مش محصل)</b><span class="badge">'+accCnt()+' شخص</span></div><div class="row"><b>الإجمالي</b><span class="big">'+money(accTot())+'</span></div><p class="muted">ده مش داخل في مبيعات ولا أرباح أي يوم لسه، هيدخل يوم ما يتدفع.</p></div>':'';
- if(!ds.length)return accLine+'<p class="muted">مفيش مبيعات لسه.</p>';
+ var buyCard='<div class="card"><div class="sect"><b>مصروف من فلوس البضاعة</b><span class="badge">الكل: '+money(buySum())+'</span></div>'
+  +'<p class="muted">اكتب مصروف البضاعة هنا وهو بيتسجل في «مصاريف بضاعة» وبيتخصم من فلوس البضاعة. مش بيقلل صافي الربح.</p>'
+  +'<div class="row" style="flex-wrap:wrap"><input id="rbday" type="date" value="'+day(Date.now())+'" style="width:145px"><input id="rbname" placeholder="البند (نقل، أكياس، بضاعة)" style="flex:1;min-width:150px"><input class="n" id="rbamt" type="number" placeholder="المبلغ"><button class="grn" data-addbuyday="pick">أضف</button></div></div>';
+ if(!ds.length)return accLine+buyCard+'<p class="muted">مفيش مبيعات لسه.</p>';
  function st(l,v,big){return'<div class="stat"><span>'+l+'</span><b'+(big?' style="color:#4ade80"':'')+'>'+money(v)+'</b></div>'}
  function calc(L,E,B){var r=repData(L),ex=E.reduce(function(t,e){return t+e.amt},0),bu=(B||[]).reduce(function(t,b){return t+b.amt},0);return{r:r,ex:ex,bu:bu,profit:r.tot-r.cost,net:r.tot-r.cost-ex}}
- var h=accLine,months={};
+ var h=accLine+buyCard,months={};
  ds.forEach(function(d){var m=d.slice(0,7);(months[m]=months[m]||{L:[],E:[],B:[]});months[m].L=months[m].L.concat(dm[d].L);months[m].E=months[m].E.concat(dm[d].E);months[m].B=months[m].B.concat(dm[d].B||[])});
  Object.keys(months).sort().reverse().forEach(function(m){
   var c=calc(months[m].L,months[m].E,months[m].B);
@@ -272,7 +276,9 @@ function vRep(){
   else h+='<p class="muted">مفيش مبيعات اليوم ده.</p>';
   if(o.L.length)h+='<div class="sect" style="margin-top:12px"><b>عمليات اليوم</b><span class="badge">'+o.L.length+' عملية</span></div>'+o.L.slice().sort(function(a,b){return a.ts-b.ts}).map(function(s){return'<div class="row"><b>'+tm(s.ts)+' '+(s.place?esc(s.place):'كاش')+'</b><span>'+money(s.total)+(s.discount?' (خصم '+money(s.discount)+')':'')+' <button class="red" data-del="'+s.ts+'">حذف</button></span></div>'+itemsHtmlH(s)}).join('')+'<p class="muted">«حذف» بيشيل العملية من التقرير نهائي. لو عايز ترجع قطعة للمخزون استخدم «مرتجع 1».</p>';
   if(o.E.length){h+='<div class="sect" style="margin-top:12px"><b>المصاريف</b><span class="badge">'+money(c.ex)+'</span></div>'+o.E.sort(function(a,b){return a.ts-b.ts}).map(function(e){return'<div class="row"><span>'+esc(e.name)+' <small class="muted">'+tm(e.ts)+'</small></span><span>'+money(e.amt)+' <button class="red" data-delexp="'+e.ts+'">حذف</button></span></div>'}).join('')}
-  if(o.B&&o.B.length){h+='<div class="sect" style="margin-top:12px"><b>مصاريف بضاعة</b><span class="badge">'+money(c.bu)+'</span></div>'+o.B.sort(function(a,b){return a.ts-b.ts}).map(function(b){return'<div class="row"><span>'+esc(b.name||'بضاعة')+(b.qty?' × '+b.qty:'')+' <small class="muted">'+tm(b.ts)+'</small></span><span>'+money(b.amt)+' <button class="red" data-delbuy="'+b.ts+'">حذف</button></span></div>'}).join('')}
+  h+='<div class="sect" style="margin-top:12px"><b>مصاريف بضاعة</b><span class="badge">'+money(c.bu)+'</span></div>';
+  if(o.B&&o.B.length)h+=o.B.slice().sort(function(a,b){return a.ts-b.ts}).map(function(b){return'<div class="row"><span>'+esc(b.name||'بضاعة')+(b.qty?' × '+b.qty:'')+' <small class="muted">'+tm(b.ts)+'</small></span><span>'+money(b.amt)+' <button class="red" data-delbuy="'+b.ts+'">حذف</button></span></div>'}).join('');
+  h+='<div class="row" style="flex-wrap:wrap"><input id="rbn_'+d+'" placeholder="مصروف بضاعة في اليوم ده" style="flex:1;min-width:150px"><input class="n" id="rba_'+d+'" type="number" placeholder="المبلغ"><button class="grn" data-addbuyday="'+d+'">أضف</button></div><p class="muted">بيتخصم من فلوس البضاعة ومش بيقلل صافي الربح.</p>';
   h+='</details>'});
  return h}
 function vMenu(){
@@ -349,6 +355,7 @@ document.getElementById('app').onclick=function(e){
  else if(g('data-delit')){var pd=g('data-delit').split('|'),sd=S.log.find(function(z){return String(z.ts)===pd[0]});if(sd&&sd.items[+pd[1]]&&confirm('تحذف '+sd.items[+pd[1]].name+' × '+sd.items[+pd[1]].q+' من العملية؟')){sd.items.splice(+pd[1],1);if(!sd.items.length)S.log=S.log.filter(function(z){return z!==sd});else sd.total=Math.max(0,sum(sd.items)-(sd.discount||0));save();render()}}
  else if(g('data-ret')){var pr=g('data-ret').split('|'),sl=S.log.find(function(z){return String(z.ts)===pr[0]});if(sl&&sl.items[+pr[1]]&&confirm('ترجع قطعة واحدة من '+sl.items[+pr[1]].name+'؟')){var it=sl.items[+pr[1]];stkIn(it.id,1);it.q--;if(it.q<=0)sl.items.splice(+pr[1],1);if(!sl.items.length)S.log=S.log.filter(function(z){return z!==sl});else sl.total=Math.max(0,sum(sl.items)-(sl.discount||0));save();render()}}
  else if(g('data-addexp')){var en=document.getElementById('en').value.trim(),ea=+document.getElementById('ea').value;if(!en||!(ea>0)){alert('اكتب البند والمبلغ');return}S.exp.push({ts:Date.now(),name:en,amt:ea});save();render()}
+ else if(g('data-addbuyday')){var dd=g('data-addbuyday'),nEl,aEl;if(dd==='pick'){var dEl=document.getElementById('rbday');dd=dEl&&dEl.value?dEl.value:day(Date.now());nEl=document.getElementById('rbname');aEl=document.getElementById('rbamt')}else{nEl=document.getElementById('rbn_'+dd);aEl=document.getElementById('rba_'+dd)}var nv=nEl?nEl.value.trim():'',av=aEl?+aEl.value:0;if(!nv||!(av>0)){alert('اكتب البند والمبلغ');return}if(!S.buy)S.buy=[];var dts=tsOfDay(dd);if(day(dts)!==dd){alert('التاريخ مش صح، جرب تاني');return}S.buy.push({ts:dts,name:nv,amt:av,from:'rep'});save();render()}
  else if(g('data-addbuy')){var bn=document.getElementById('bn').value.trim(),ba=+document.getElementById('ba').value;if(!bn||!(ba>0)){alert('اكتب البند والمبلغ');return}if(!S.buy)S.buy=[];S.buy.push({ts:Date.now(),name:bn,amt:ba});save();render()}
  else if(g('data-delbuy')){if(confirm('تحذف مصروف البضاعة ده؟\nالمخزون مش هيتغير.')){S.buy=S.buy.filter(function(b){return String(b.ts)!==g('data-delbuy')});save();render()}}
  else if(g('data-delexp')){if(confirm('تحذف المصروف ده؟')){S.exp=S.exp.filter(function(e){return String(e.ts)!==g('data-delexp')});save();render()}}
