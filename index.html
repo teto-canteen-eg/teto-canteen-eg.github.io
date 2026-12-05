@@ -60,7 +60,7 @@ if(!S.stock)S.stock={};if(!S.counts)S.counts=[];
 if(!S.recipes)S.recipes={};
 if(!S.buy)S.buy=[];
 if(!S.acc)S.acc=[];if(!S.accSeq)S.accSeq=0;
-var tab='sell',place='',cat='الكل',disc='',sel=PLACES[0],histDay='',accSel=0,accCat='الكل',accDisc='';
+var tab='sell',place='',cat='الكل',disc='',sel=PLACES[0],histDay='',accSel=0,accCat='الكل',accDisc='',repOpen={};
 function save(){syncSoon();try{localStorage.setItem(KEY,JSON.stringify(S));var t=new Date().toLocaleTimeString('ar-EG');document.getElementById('st').textContent='✓ اتحفظ '+t}catch(e){document.getElementById('st').textContent='⚠ فشل الحفظ، اعمل نسخة احتياطية'}}
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
@@ -263,14 +263,16 @@ function vRep(){
   var names=Object.keys(r.by).sort(function(a,b){return r.by[b].t-r.by[a].t});
   var pr={};o.L.forEach(function(s){s.items.forEach(function(x){pr[x.name]=(pr[x.name]||0)+(x.price-(x.cost||0))*x.q})});
   var disc=o.L.reduce(function(t,s){return t+(s.discount||0)},0);
-  h+='<details class="card"'+(i<2?' open':'')+'><summary style="cursor:pointer;font-weight:700;font-size:16px">'+d+' <span class="badge">صافي '+money(c.net)+'</span></summary>';
+  var isOpen=repOpen[d]===undefined?(i<2):repOpen[d];
+  h+='<details class="card"'+(isOpen?' open':'')+' ontoggle="repOpen[\''+d+'\']=this.open"><summary style="cursor:pointer;font-weight:700;font-size:16px">'+d+' <span class="badge">صافي '+money(c.net)+'</span></summary>';
   h+='<div class="stats">'+st('إجمالي المبيعات',r.tot)+st('البضاعة',r.cost)+st('الربح',c.profit)+st('المصاريف',c.ex)+st('بضاعة مشترية',c.bu)+st('صافي الربح',c.net,1)+'</div>';
   h+='<div class="sect" style="margin-top:12px"><b>الأصناف</b><span class="badge">'+r.q+' قطعة</span></div>';
   if(names.length){h+='<div class="soldwrap"><table class="sold"><thead><tr><th>الصنف</th><th>الكمية</th><th>الربح</th><th>الإجمالي</th></tr></thead><tbody>'+names.map(function(n){return'<tr><td>'+esc(n)+'</td><td class="q">'+r.by[n].q+'</td><td>'+money(pr[n])+'</td><td>'+money(r.by[n].t)+'</td></tr>'}).join('')+'</tbody><tfoot><tr><th>الإجمالي</th><th>'+r.q+'</th><th>'+money(c.profit+disc)+'</th><th>'+money(r.tot+disc)+'</th></tr></tfoot></table></div>';
    if(disc)h+='<div class="totline">خصومات: '+money(disc)+' (محسوبة في إجمالي المبيعات فوق)</div>'}
   else h+='<p class="muted">مفيش مبيعات اليوم ده.</p>';
-  if(o.E.length){h+='<div class="sect" style="margin-top:12px"><b>المصاريف</b><span class="badge">'+money(c.ex)+'</span></div>'+o.E.sort(function(a,b){return a.ts-b.ts}).map(function(e){return'<div class="row"><span>'+esc(e.name)+' <small class="muted">'+tm(e.ts)+'</small></span><span>'+money(e.amt)+'</span></div>'}).join('')}
-  if(o.B&&o.B.length){h+='<div class="sect" style="margin-top:12px"><b>مصاريف بضاعة</b><span class="badge">'+money(c.bu)+'</span></div>'+o.B.sort(function(a,b){return a.ts-b.ts}).map(function(b){return'<div class="row"><span>'+esc(b.name||'بضاعة')+(b.qty?' × '+b.qty:'')+' <small class="muted">'+tm(b.ts)+'</small></span><span>'+money(b.amt)+'</span></div>'}).join('')}
+  if(o.L.length)h+='<div class="sect" style="margin-top:12px"><b>عمليات اليوم</b><span class="badge">'+o.L.length+' عملية</span></div>'+o.L.slice().sort(function(a,b){return a.ts-b.ts}).map(function(s){return'<div class="row"><b>'+tm(s.ts)+' '+(s.place?esc(s.place):'كاش')+'</b><span>'+money(s.total)+(s.discount?' (خصم '+money(s.discount)+')':'')+' <button class="red" data-del="'+s.ts+'">حذف</button></span></div>'+itemsHtmlH(s)}).join('')+'<p class="muted">«حذف» بيشيل العملية من التقرير نهائي. لو عايز ترجع قطعة للمخزون استخدم «مرتجع 1».</p>';
+  if(o.E.length){h+='<div class="sect" style="margin-top:12px"><b>المصاريف</b><span class="badge">'+money(c.ex)+'</span></div>'+o.E.sort(function(a,b){return a.ts-b.ts}).map(function(e){return'<div class="row"><span>'+esc(e.name)+' <small class="muted">'+tm(e.ts)+'</small></span><span>'+money(e.amt)+' <button class="red" data-delexp="'+e.ts+'">حذف</button></span></div>'}).join('')}
+  if(o.B&&o.B.length){h+='<div class="sect" style="margin-top:12px"><b>مصاريف بضاعة</b><span class="badge">'+money(c.bu)+'</span></div>'+o.B.sort(function(a,b){return a.ts-b.ts}).map(function(b){return'<div class="row"><span>'+esc(b.name||'بضاعة')+(b.qty?' × '+b.qty:'')+' <small class="muted">'+tm(b.ts)+'</small></span><span>'+money(b.amt)+' <button class="red" data-delbuy="'+b.ts+'">حذف</button></span></div>'}).join('')}
   h+='</details>'});
  return h}
 function vMenu(){
