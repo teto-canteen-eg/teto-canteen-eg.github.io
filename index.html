@@ -78,6 +78,8 @@ function ensureRecipes(){var d=S.menu.find(function(m){return m.name==='اندو
 function stkOut(id,q){var r=recipeOf(id);if(r){stkAdd(r.to,-r.per*q);return}stkAdd(id,-q)}
 function stkIn(id,q){var r=recipeOf(id);if(r){stkAdd(r.to,r.per*q);return}stkAdd(id,q)}
 function stockValue(){return S.menu.reduce(function(t,m){var q=stk(m.id);return q==null?t:t+q*(m.cost||0)},0)}
+function stockSell(){return S.menu.reduce(function(t,m){if(recipeOf(m.id))return t;var q=stk(m.id);return q==null?t:t+q*(m.price||0)},0)}
+function stockProfit(){return S.menu.reduce(function(t,m){if(recipeOf(m.id))return t;var q=stk(m.id);return q==null?t:t+q*((m.price||0)-(m.cost||0))},0)}
 function addTo(list,m,p){var f=list.find(function(x){return x.id===m.id&&x.price===p});if(f)f.q++;else list.push({id:m.id,name:m.name,price:p,cost:m.cost,q:1})}
 function acc(id){return S.acc.filter(function(a){return a.id===id})[0]}
 function accBal(a){return sum(a.items)-(a.adv||0)}
@@ -285,21 +287,21 @@ function stockPieces(){var n=0;S.menu.forEach(function(m){if(recipeOf(m.id))retu
 function vStock(){
  var pieces=stockPieces();
  var h='<div class="card"><div class="sect"><b>المخزون الحالي</b><span class="badge">'+pieces+' قطعة</span></div>';
- h+='<div class="stats"><div class="stat"><span>إجمالي قيمة البضاعة في المخزن</span><b style="color:#4ade80">'+money(stockValue())+'</b></div><div class="stat"><span>أصناف متتبعة</span><b>'+S.menu.filter(function(m){return !recipeOf(m.id)&&stk(m.id)!=null}).length+'</b></div><div class="stat"><span>إجمالي القطع</span><b>'+pieces+'</b></div></div>';
- h+='<p class="muted">القيمة = الكمية × سعر الشراء لكل صنف. الأصناف اللي «مش متتبع» مالهاش كمية، فمش داخلة في الإجمالي.</p>';
- h+='<div class="soldwrap" style="max-height:none"><table class="sold"><thead><tr><th>الصنف</th><th>الكمية</th><th>سعر الشراء</th><th>القيمة</th><th></th></tr></thead><tbody>';
+ h+='<div class="stats"><div class="stat"><span>إجمالي قيمة البضاعة في المخزن</span><b style="color:#4ade80">'+money(stockValue())+'</b></div><div class="stat"><span>قيمة البيع المتوقعة</span><b>'+money(stockSell())+'</b></div><div class="stat"><span>الربح المتوقع من البضاعة</span><b style="color:#4ade80">'+money(stockProfit())+'</b></div><div class="stat"><span>أصناف متتبعة</span><b>'+S.menu.filter(function(m){return !recipeOf(m.id)&&stk(m.id)!=null}).length+'</b></div><div class="stat"><span>إجمالي القطع</span><b>'+pieces+'</b></div></div>';
+ h+='<p class="muted">القيمة = الكمية × سعر الشراء لكل صنف. الأصناف اللي «مش متتبع» مالهاش كمية، فمش داخلة في الإجمالي. الربح المتوقع = (سعر البيع − سعر الشراء) × الكمية، يعني لو البضاعة اللي في المخزن اتباعت كلها بسعر البيع الحالي.</p>';
+ h+='<div class="soldwrap" style="max-height:none"><table class="sold"><thead><tr><th>الصنف</th><th>الكمية</th><th>سعر الشراء</th><th>القيمة</th><th>ربح متوقع</th><th></th></tr></thead><tbody>';
  h+=S.menu.map(function(m){var rc=recipeOf(m.id);
   if(rc){var tg=item(rc.to),old=S.stock[m.id];
-   return'<tr><td>'+esc(m.name)+'</td><td class="q">—</td><td>—</td><td>—</td><td class="muted">بينزل من «'+esc(tg.name)+'» ×'+rc.per
+   return'<tr><td>'+esc(m.name)+'</td><td class="q">—</td><td>—</td><td>—</td><td>—</td><td class="muted">بينزل من «'+esc(tg.name)+'» ×'+rc.per
     +(old!=null?' <button class="red" data-untrk="'+m.id+'">امسح الرقم القديم ('+old+')</button>':'')
     +'</td></tr>'}
-  var q=stk(m.id),v=q==null?null:q*(m.cost||0);
+  var q=stk(m.id),v=q==null?null:q*(m.cost||0),pf=q==null?null:q*((m.price||0)-(m.cost||0));
   return'<tr><td>'+esc(m.name)+'</td><td class="q">'
    +(q==null?'<span class="muted">مش متتبع</span>':'<b'+(q<=5?' style="color:#f87171"':'')+'>'+q+(q<=5?' ⚠':'')+'</b>')
-   +'</td><td>'+(m.cost||0)+' ج</td><td>'+(v==null?'—':money(v))+'</td><td><button class="grn" data-in="'+m.id+'">وارد +</button>'
+   +'</td><td>'+(m.cost||0)+' ج</td><td>'+(v==null?'—':money(v))+'</td><td>'+(pf==null?'—':'<b style="color:'+(pf<0?'#f87171':'#4ade80')+'">'+money(pf)+'</b>')+'</td><td><button class="grn" data-in="'+m.id+'">وارد +</button>'
    +(q==null?'':' <button class="red" data-untrk="'+m.id+'">إيقاف التتبع</button>')
    +'</td></tr>'}).join('');
- h+='</tbody><tfoot><tr><th>الإجمالي</th><th>'+pieces+'</th><th></th><th>'+money(stockValue())+'</th><th></th></tr></tfoot></table></div>';
+ h+='</tbody><tfoot><tr><th>الإجمالي</th><th>'+pieces+'</th><th></th><th>'+money(stockValue())+'</th><th>'+money(stockProfit())+'</th><th></th></tr></tfoot></table></div>';
  h+='<p class="muted">البيع بينقص المخزون لوحده والمرتجع بيرجعه. زرار "وارد" لما تشتري بضاعة جديدة، أو اعمل جرد تحت وهو اللي هيظبط الأرقام. الاندومي الدبل بينزل من مخزون الاندومي العادي ×2.</p></div>';
  h+='<div class="card"><b>جرد جديد</b><p class="muted">عد القطع اللي قدامك فعلا واكتب العدد. اللي تسيبه فاضي يفضل زي ما هو. لما تحفظ، المخزون يتحدث والفرق يتسجل تحت.</p>';
  h+=S.menu.filter(function(m){return !recipeOf(m.id)}).map(function(m){var q=stk(m.id);return'<div class="row"><span>'+esc(m.name)+(q==null?'':' <span class="muted">في السيستم '+q+'</span>')+'</span><input class="n" type="number" min="0" data-cnt="'+m.id+'" placeholder="'+(q==null?'—':q)+'"></div>'}).join('');
