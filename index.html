@@ -16,8 +16,6 @@ main{padding:12px;max-width:1000px;margin:auto}
 .grid button{padding:16px 6px;font-size:15px;background:#1e293b;border:1px solid #334155}
 .grid button.busy{background:#7c2d12}
 .grid button small{display:block;opacity:.7;margin-top:4px}
-.grid button.mv{background:#1e3a8a;border-color:#06b6d4}
-.grid button.mv small{color:#7dd3fc;opacity:1}
 .card{background:#1e293b;border-radius:12px;padding:12px;margin:10px 0}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #334155}
 .row:last-child{border:0}
@@ -63,7 +61,7 @@ if(typeof S.hideShift==='undefined')S.hideShift=0;
 if(!S.stock)S.stock={};if(!S.counts)S.counts=[];
 if(!S.recipes)S.recipes={};
 if(!S.acc)S.acc=[];if(!S.accSeq)S.accSeq=0;
-if(!S.moved)S.moved={};
+if(S.moved){delete S.moved;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 var tab='sell',place='',cat='الكل',disc='',sel=PLACES[0],histDay='',accSel=0,accCat='الكل',accDisc='',repOpen={};
 function save(){syncSoon();try{localStorage.setItem(KEY,JSON.stringify(S));var t=new Date().toLocaleTimeString('ar-EG');document.getElementById('st').textContent='✓ اتحفظ '+t}catch(e){document.getElementById('st').textContent='⚠ فشل الحفظ، اعمل نسخة احتياطية'}}
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
@@ -130,29 +128,20 @@ function moveTab(from,to){
  var its=S.open[from]||[];if(!its.length||!to)return;
  S.open[to]=S.open[to]||[];its.forEach(function(x){var f=S.open[to].find(function(y){return y.id===x.id&&y.price===x.price});if(f)f.q+=x.q;else S.open[to].push(x)});
  delete S.open[from];save();render()}
-function homeOf(p){var g=p,n=0;while(S.moved[g]&&n++<10)g=S.moved[g];return g}
-function movedSources(to){return Object.keys(S.moved).filter(function(k){return homeOf(k)===to})}
 function moveDevice(from,to){
  if(!from||!to||from===to){alert('اختار الجهاز والمكان الجديد');return}
- if(S.moved[from]){alert(from+' متحرك على '+S.moved[from]+'.\nرجّعه لمكانه الأول لو عايز تنقله لمكان تاني.');return}
- var dest=homeOf(to);
- if(dest===from){alert('مش ينفع تنقل '+from+' على '+to+' — دول نفس المكان دلوقتي.');return}
- var its=S.open[from]||[],t=sum(its);
- var msg='تنقل '+from+' على '+dest+'؟';
- if(its.length)msg+='\nالحساب اللي عليه ('+t+' ج) هيتنقل على '+dest+((S.open[dest]||[]).length?' وينضاف على الحساب المفتوح هناك':'')+'.';
- msg+='\n\nبعد كده أي بيع من '+from+' هيتسجل على '+dest+' لحد ما ترجّعه.';
+ var its=S.open[from]||[];
+ if(!its.length){alert(from+' مفيهوش حساب مفتوح — مفيش حاجة تتنقل.');return}
+ var t=sum(its),dits=S.open[to]||[],dt=sum(dits);
+ var msg='تنقل حساب '+from+' على '+to+' خالص؟';
+ msg+='\nالحساب اللي على '+from+' ('+t+' ج) هيتنقل على '+to+(dits.length?' وينضاف على الحساب المفتوح هناك ('+dt+' ج)':'')+'.';
+ msg+='\n\n'+from+' هيفضل فاضي بعد كده، وتقدر تفتح عليه حساب جديد لناس تانية.';
  if(!confirm(msg))return;
- moveTab(from,dest);
- S.moved[from]=dest;
- if(place===from)place=dest;
- if(sel===from)sel=dest;
+ moveTab(from,to);
+ if(place===from)place=to;
+ if(sel===from)sel=to;
  save();render();
- alert('اتنقل ✓\n'+from+' بقى في '+dest+(t?'\nوالحساب اتنقل: '+t+' ج':''))}
-function unmoveDevice(from){
- if(!S.moved[from])return;
- var to=S.moved[from];
- if(!confirm('ترجّع '+from+' لمكانه؟\nالحساب اللي على '+to+' هيفضل هناك زي ما هو.'))return;
- delete S.moved[from];save();render()}
+ alert('اتنقل ✓\nحساب '+from+' راح على '+to+' ('+t+' ج)\n'+from+' بقى فاضي وجاهز لحساب جديد')}
 function nav(){
  var t=[['sell','البيع'],['places','الأماكن'],['acc','علي الحساب'],['hist','التاريخ'],['exp','المصاريف'],['rep','التقارير'],['stock','المخزن'],['menu','الأصناف'],['bk','نسخ احتياطي']];
  document.getElementById('nav').innerHTML=t.map(function(x){var b=x[0]==='acc'&&accCnt()?' •'+accCnt():'';return'<button class="'+(tab===x[0]?'on':'sec')+'" data-t="'+x[0]+'">'+x[1]+b+'</button>'}).join('');
@@ -188,9 +177,7 @@ function vSell(){
  h+='</div>';
  var names=Object.keys(r.by).sort(function(a,b){return r.by[b].t-r.by[a].t});
  var gross=names.reduce(function(t,n){return t+r.by[n].t},0);
- h+='<div class="tabs"><button class="'+(place===''?'on':'')+'" data-p="">كاش فوري</button>'+PLACES.map(function(p){var mv=S.moved[p];return'<button class="'+(place===p?'on':'')+'" data-p="'+p+'">'+p+(mv?' ↗':(S.open[p]&&S.open[p].length?' •':''))+'</button>'}).join('')+'</div>';
- var srcs=place?movedSources(place):[];
- if(srcs.length)h+='<div class="totline">↗ '+srcs.map(esc).join('، ')+' هنا — البيع بيتسجل على '+place+'.</div>';
+ h+='<div class="tabs"><button class="'+(place===''?'on':'')+'" data-p="">كاش فوري</button>'+PLACES.map(function(p){return'<button class="'+(place===p?'on':'')+'" data-p="'+p+'">'+p+(S.open[p]&&S.open[p].length?' •':'')+'</button>'}).join('')+'</div>';
  h+='<div class="tabs">'+['الكل'].concat(CATS).map(function(c){return'<button class="'+(cat===c?'on':'')+'" data-c="'+c+'">'+c+'</button>'}).join('')+'</div>';
  h+='<div class="grid">'+S.menu.filter(function(m){return cat==='الكل'||m.cat===cat}).map(function(m){var rc=recipeOf(m.id),q=stk(rc?rc.to:m.id);return'<button data-s="'+m.id+'">'+esc(m.name)+'<small>'+m.price+' ج'+(q==null?'':' · '+(rc?esc(item(rc.to).name)+' ':'مخزون ')+q)+(q!=null&&q<=0?' ⚠':'')+'</small></button>'}).join('')+'<button class="sec" data-custom="1">صنف خاص</button></div>';
  if(place&&(S.open[place]||[]).length){var its=S.open[place];h+='<div class="card"><b>حساب '+place+'</b>'+its.map(function(x,i){return'<div class="row"><span>'+esc(x.name)+' × '+x.q+'</span><span>'+money(x.price*x.q)+' <button class="red" data-delo="'+esc(place)+'|'+i+'">حذف</button></span></div>'}).join('')+'<div class="row"><b>الإجمالي</b><span class="big">'+money(sum(its))+'</span></div><div class="row"><span>خصم بالجنيه</span><input class="n" id="disc" type="number" value="'+esc(disc)+'"></div><button class="grn" data-co="'+place+'">حاسب '+place+'</button> <button class="red" data-undo="'+place+'">شيل آخر صنف</button></div>'}
@@ -238,23 +225,14 @@ function vAcc(){
  g+='<div class="card">'+L.map(function(x){var b=accBal(x);return'<div class="row"><button class="sec" data-accopen="'+x.id+'" style="flex:1;text-align:right">'+esc(x.name)+'</button><span>'+(b>0?money(b):(b<0?'له '+money(-b):'مظبوط ✓'))+'</span></div>'}).join('')+'</div>';
  return g}
 function vPlaces(){
- var h='<div class="grid">'+PLACES.map(function(p){var t=sum(S.open[p]),mv=S.moved[p];return'<button class="'+(mv?'mv':(t?'busy':''))+'" data-sel="'+p+'">'+p+'<small>'+(mv?'↗ في '+esc(mv):(t?money(t):'فاضي'))+'</small></button>'}).join('')+'</div>';
- var its=S.open[sel]||[],to=S.moved[sel],srcs=movedSources(sel);
- if(to){
-  h+='<div class="card"><b>'+esc(sel)+'</b><p class="muted">اتنقل على <b>'+esc(to)+'</b>. الحساب اللي عليه اتنقل معاه، وأي بيع جديد من الجهاز ده بيتسجل على '+esc(to)+'.</p><button class="sec" data-unmv="'+esc(sel)+'">↩ رجّع '+esc(sel)+' لمكانه</button></div>';
- }else{
-  h+='<div class="card"><b>'+esc(sel)+'</b>'+(srcs.length?'<p class="muted">↗ '+srcs.map(esc).join('، ')+' هنا، والبيع بيتسجل على '+esc(sel)+'.</p>':'')+(its.length?itemsHtml(its)+'<div class="row"><b>الإجمالي</b><span class="big">'+money(sum(its))+'</span></div><div class="row"><span>خصم بالجنيه</span><input class="n" id="disc2" type="number"></div><div class="row"><span>انقل الحساب إلى</span><select id="mv"><option value="">اختار</option>'+PLACES.filter(function(p){return p!==sel}).map(function(p){return'<option>'+p+'</option>'}).join('')+'</select></div><button class="grn" data-co2="1">حاسب</button> <button data-add="1">إضافة أصناف</button>':'<p class="muted">مفيش حساب مفتوح.</p><button data-add="1">إضافة أصناف</button>')+'</div>';
- }
- var free=PLACES.filter(function(p){return !S.moved[p]});
- if(free.length){
-  var other=PLACES.filter(function(p){return p!==sel})[0];
-  h+='<div class="card"><b>نقل جهاز لمكان تاني</b><p class="muted">لو الجهاز اتنقل لمكان جهاز تاني، الحساب اللي عليه بيروح معاه، والبيع الجديد من الجهاز بيتسجل على المكان الجديد لحد ما ترجّعه.</p>';
-  h+='<div class="row"><span>الجهاز</span><select id="mvf">'+free.map(function(p){return'<option'+(p===sel?' selected':'')+'>'+p+'</option>'}).join('')+'</select></div>';
-  h+='<div class="row"><span>مكانه الجديد</span><select id="mvt">'+PLACES.map(function(p){return'<option'+(p===other?' selected':'')+'>'+p+'</option>'}).join('')+'</select></div>';
-  h+='<div style="margin-top:8px"><button class="grn" data-movedev="1">انقل الجهاز</button></div></div>';
- }
- var mk=Object.keys(S.moved);
- if(mk.length)h+='<div class="card"><b>أجهزة متحركة</b>'+mk.map(function(k){return'<div class="row"><span>'+esc(k)+' ← '+esc(S.moved[k])+'</span><button class="sec" data-unmv="'+esc(k)+'">رجّع</button></div>'}).join('')+'</div>';
+ var h='<div class="grid">'+PLACES.map(function(p){var t=sum(S.open[p]);return'<button class="'+(t?'busy':'')+'" data-sel="'+p+'">'+p+'<small>'+(t?money(t):'فاضي')+'</small></button>'}).join('')+'</div>';
+ var its=S.open[sel]||[];
+ h+='<div class="card"><b>'+esc(sel)+'</b>'+(its.length?itemsHtml(its)+'<div class="row"><b>الإجمالي</b><span class="big">'+money(sum(its))+'</span></div><div class="row"><span>خصم بالجنيه</span><input class="n" id="disc2" type="number"></div><div class="row"><span>انقل الحساب إلى</span><select id="mv"><option value="">اختار</option>'+PLACES.filter(function(p){return p!==sel}).map(function(p){return'<option>'+p+'</option>'}).join('')+'</select></div><button class="grn" data-co2="1">حاسب</button> <button data-add="1">إضافة أصناف</button>':'<p class="muted">مفيش حساب مفتوح.</p><button data-add="1">إضافة أصناف</button>')+'</div>';
+ var other=PLACES.filter(function(p){return p!==sel})[0];
+ h+='<div class="card"><b>نقل جهاز لمكان تاني</b><p class="muted">بتنقل حساب الجهاز على المكان التاني خالص: الحساب اللي عليه بيروح معاه وينضاف على حساب المكان التاني، والجهاز اللي اتنقل من عليه يفضل فاضي وتقدر تفتح عليه حساب جديد لناس تانية.</p>';
+ h+='<div class="row"><span>الجهاز</span><select id="mvf">'+PLACES.map(function(p){return'<option'+(p===sel?' selected':'')+'>'+p+'</option>'}).join('')+'</select></div>';
+ h+='<div class="row"><span>مكانه الجديد</span><select id="mvt">'+PLACES.map(function(p){return'<option'+(p===other?' selected':'')+'>'+p+'</option>'}).join('')+'</select></div>';
+ h+='<div style="margin-top:8px"><button class="grn" data-movedev="1">انقل الجهاز</button></div></div>';
  return h}
 function expSum(d){return S.exp.filter(function(e){return!d||day(e.ts)===d}).reduce(function(t,e){return t+e.amt},0)}
 function itemsHtmlH(s){return s.items.map(function(x,i){return'<div class="row"><span>'+esc(x.name)+' × '+x.q+'</span><span>'+money(x.price*x.q)+' <button class="sec" data-ret="'+s.ts+'|'+i+'">مرتجع 1</button> <button class="red" data-delit="'+s.ts+'|'+i+'">حذف الصنف</button></span></div>'}).join('')}
@@ -369,7 +347,7 @@ document.getElementById('app').onclick=function(e){
  else if(g('data-accpart')){var pp=acc(accSel);if(pp){var pv=prompt('دفع كام من '+pp.name+'؟\nالباقي عليه: '+accBal(pp)+' ج');if(pv!=null)accPart(pp,pv)}}
  else if(g('data-accrn')){var rn=acc(accSel);if(rn){var rv=prompt('الاسم الجديد',rn.name);if(rv&&rv.trim()){rn.name=rv.trim();save();render()}}}
  else if(g('data-accrm')){var rm=acc(accSel);if(rm&&confirm('تحذف حساب '+rm.name+'؟'+(accBal(rm)>0?'\nعليه '+accBal(rm)+' ج هتتشال، والأصناف مش هترجع للمخزون.':''))){S.acc=S.acc.filter(function(z){return z!==rm});accSel=0;save();render()}}
- else if(g('data-p')!==null){place=homeOf(g('data-p'));disc='';render()}
+ else if(g('data-p')!==null){place=g('data-p');disc='';render()}
  else if(g('data-c')){cat=g('data-c');render()}
  else if(g('data-s')){sell(item(+g('data-s')))}
  else if(g('data-custom')){var n=prompt('اسم الصنف');if(!n)return;var p=+prompt('السعر بالجنيه');if(!p)return;sell({id:-1,name:n,cost:0},p)}
@@ -379,11 +357,10 @@ document.getElementById('app').onclick=function(e){
  else if(g('data-shifthide')){S.hideShift=S.hideShift?0:1;save();render()}
  else if(g('data-endshift')){endShift()}
  else if(g('data-sel')){sel=g('data-sel');render()}
- else if(g('data-co2')){var d2=document.getElementById('disc2'),mv=document.getElementById('mv');if(mv&&mv.value)moveTab(sel,homeOf(mv.value));else checkout(sel,d2&&d2.value)}
- else if(g('data-add')){place=homeOf(sel);tab='sell';render()}
+ else if(g('data-co2')){var d2=document.getElementById('disc2'),mv=document.getElementById('mv');if(mv&&mv.value)moveTab(sel,mv.value);else checkout(sel,d2&&d2.value)}
+ else if(g('data-add')){place=sel;tab='sell';render()}
  else if(g('data-movedev')){var mf=document.getElementById('mvf'),mt=document.getElementById('mvt');if(mf&&mt)moveDevice(mf.value,mt.value)}
- else if(g('data-unmv')){unmoveDevice(g('data-unmv'))}
- else if(g('data-d')){histDay=g('data-d');render()}
+  else if(g('data-d')){histDay=g('data-d');render()}
  else if(g('data-del')){if(confirm('تحذف العملية دي؟')){S.log=S.log.filter(function(s){return String(s.ts)!==g('data-del')});save();render()}}
  else if(g('data-delit')){var pd=g('data-delit').split('|'),sd=S.log.find(function(z){return String(z.ts)===pd[0]});if(sd&&sd.items[+pd[1]]&&confirm('تحذف '+sd.items[+pd[1]].name+' × '+sd.items[+pd[1]].q+' من العملية؟')){sd.items.splice(+pd[1],1);if(!sd.items.length)S.log=S.log.filter(function(z){return z!==sd});else sd.total=Math.max(0,sum(sd.items)-(sd.discount||0));save();render()}}
  else if(g('data-ret')){var pr=g('data-ret').split('|'),sl=S.log.find(function(z){return String(z.ts)===pr[0]});if(sl&&sl.items[+pr[1]]&&confirm('ترجع قطعة واحدة من '+sl.items[+pr[1]].name+'؟')){var it=sl.items[+pr[1]];stkIn(it.id,1);it.q--;if(it.q<=0)sl.items.splice(+pr[1],1);if(!sl.items.length)S.log=S.log.filter(function(z){return z!==sl});else sl.total=Math.max(0,sum(sl.items)-(sl.discount||0));save();render()}}
@@ -410,7 +387,7 @@ document.getElementById('app').onchange=function(e){
  var t=e.target;
  if(t.getAttribute('data-pe')){item(+t.getAttribute('data-pe')).price=+t.value||0;save()}
  else if(t.getAttribute('data-ce')){item(+t.getAttribute('data-ce')).cost=+t.value||0;save()}
- else if(t.id==='rf'&&t.files[0]){var r=new FileReader();r.onload=function(){try{var o=JSON.parse(r.result);if(o.menu&&o.log){S=o;if(!S.exp)S.exp=[];if(!S.acc)S.acc=[];if(!S.accSeq)S.accSeq=0;if(!S.stock)S.stock={};if(!S.shifts)S.shifts=[];if(!S.moved)S.moved={};save();render();alert('تم الاسترجاع')}else alert('ملف غلط')}catch(x){alert('ملف غلط')}};r.readAsText(t.files[0])}
+ else if(t.id==='rf'&&t.files[0]){var r=new FileReader();r.onload=function(){try{var o=JSON.parse(r.result);if(o.menu&&o.log){S=o;if(!S.exp)S.exp=[];if(!S.acc)S.acc=[];if(!S.accSeq)S.accSeq=0;if(!S.stock)S.stock={};if(!S.shifts)S.shifts=[];delete S.moved;save();render();alert('تم الاسترجاع')}else alert('ملف غلط')}catch(x){alert('ملف غلط')}};r.readAsText(t.files[0])}
 };
 document.getElementById('app').oninput=function(e){if(e.target.id==='disc')disc=e.target.value;else if(e.target.id==='accdisc')accDisc=e.target.value};
 // hardware barcode scanner: fast digits then Enter
