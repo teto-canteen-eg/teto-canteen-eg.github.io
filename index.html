@@ -383,7 +383,7 @@ document.getElementById('app').onclick=function(e){
   S.counts.push({ts:Date.now(),diffs:diffs});if(S.counts.length>50)S.counts=S.counts.slice(-50);
   save();render();
   alert(diffs.length?('اتحفظ الجرد ✓\n'+diffs.length+' صنف فيهم فرق:\n'+diffs.map(function(d){return d.name+': متوقع '+d.exp+' فعلي '+d.act+' ('+(d.diff<0?'عجز ':'زيادة ')+Math.abs(d.diff)+')'}).join('\n')):'اتحفظ الجرد ✓\nكل حاجة مظبوطة، مفيش فرق.')}
- else if(g('data-reset')){if(!confirm('تمسح كل المبيعات والتقارير والتاريخ والمصاريف؟\nهينزل نسخة احتياطية الأول. الأسعار والمخزون وعلي الحساب هيفضلوا.'))return;if(!confirm('متأكد؟ ده مش بيرجع إلا من النسخة الاحتياطية.'))return;dl('teto-canteen-backup-before-reset-'+day(Date.now())+'.json',JSON.stringify(S),'application/json');S.log=[];S.exp=[];S.buy=[];S.shifts=[];S.shiftAt=Date.now();try{localStorage.setItem('teto_synced','{}')}catch(e){}save();render();alert('اتصفر ✓')}
+ else if(g('data-reset')){if(!confirm('تمسح كل المبيعات والتقارير والتاريخ والمصاريف؟\nهينزل نسخة احتياطية الأول. الأسعار والمخزون وعلي الحساب هيفضلوا.'))return;if(!confirm('متأكد؟ ده مش بيرجع إلا من النسخة الاحتياطية.'))return;dl('teto-canteen-backup-before-reset-'+day(Date.now())+'.json',JSON.stringify(S),'application/json');S.log=[];S.exp=[];S.buy=[];S.shifts=[];S.shiftAt=Date.now();P.force=true;try{localStorage.setItem('teto_synced','{}')}catch(e){}save();render();alert('اتصفر ✓')}
  else if(g('data-bk')){dl('teto-canteen-backup-'+day(Date.now())+'.json',JSON.stringify(S),'application/json')}
  else if(g('data-csv')){dl('teto-canteen-sales.csv',csv(),'text/csv')}
  else if(g('data-copy')){var L=S.log.filter(function(s){return day(s.ts)===day(Date.now())});var tx=L.map(function(s){return s.items.map(function(x){return[day(s.ts),s.place||'كاش',x.name,x.q,x.price*x.q].join('\t')}).join('\n')}).join('\n');navigator.clipboard.writeText(tx).then(function(){alert('اتنسخ')})}
@@ -392,7 +392,7 @@ document.getElementById('app').onchange=function(e){
  var t=e.target;
  if(t.getAttribute('data-pe')){item(+t.getAttribute('data-pe')).price=+t.value||0;save()}
  else if(t.getAttribute('data-ce')){item(+t.getAttribute('data-ce')).cost=+t.value||0;save()}
- else if(t.id==='rf'&&t.files[0]){var r=new FileReader();r.onload=function(){try{var o=JSON.parse(r.result);if(o.menu&&o.log){S=o;if(!S.exp)S.exp=[];if(!S.acc)S.acc=[];if(!S.accSeq)S.accSeq=0;if(!S.stock)S.stock={};if(!S.shifts)S.shifts=[];delete S.moved;save();render();alert('تم الاسترجاع')}else alert('ملف غلط')}catch(x){alert('ملف غلط')}};r.readAsText(t.files[0])}
+ else if(t.id==='rf'&&t.files[0]){var r=new FileReader();r.onload=function(){try{var o=JSON.parse(r.result);if(o.menu&&o.log){S=o;if(!S.exp)S.exp=[];if(!S.acc)S.acc=[];if(!S.accSeq)S.accSeq=0;if(!S.stock)S.stock={};if(!S.shifts)S.shifts=[];delete S.moved;P.force=true;save();render();alert('تم الاسترجاع')}else alert('ملف غلط')}catch(x){alert('ملف غلط')}};r.readAsText(t.files[0])}
 };
 document.getElementById('app').oninput=function(e){if(e.target.id==='disc')disc=e.target.value;else if(e.target.id==='accdisc')accDisc=e.target.value};
 // hardware barcode scanner: fast digits then Enter
@@ -438,7 +438,7 @@ window.addEventListener('online',doSync);setInterval(doSync,60000);setTimeout(do
 /* ===== النشر (جهاز واحد بيعدّل) + العرض + النسخ الاحتياطية ===== */
 var STORE_URL='https://script.google.com/macros/s/AKfycbxGe8J1UU95mtZ7a4M192XwC9JSNGZz2xQ8kUs3EkA9hiSJBo2nbq1Zmk1gOp6p1tMf/exec';
 var ROLE_KEY='teto_role_v1',SNAP_KEY='teto_snaps_v1',DEV_KEY='teto_dev_v1';
-var P={busy:false,timer:null,pulling:false,dev:''};
+var P={busy:false,timer:null,pulling:false,dev:'',force:false};
 
 function syStatus(t,c){var e=document.getElementById('sy');if(e){e.textContent=t;e.style.color=c||'#7dd3fc'}}
 function syOk(t){syStatus(t||'☁ محفوظ ✓','#86efac')}
@@ -502,13 +502,14 @@ function snapPush(str){
 
 function publish(){
   if(!canEdit()||P.busy||!STORE_URL)return;
+  var force=!!P.force;
   P.busy=true;syStatus('☁ بيحفظ...','#fbbf24');
   var str=JSON.stringify(S);
   snapPush(str);
   syPack(str).then(function(p){
-    return syPost({v:1,ns:'main',rev:0,dev:P.dev,ts:Date.now(),enc:p.enc,data:p.data});
+    return syPost({v:1,ns:'main',rev:0,dev:P.dev,ts:Date.now(),enc:p.enc,data:p.data,force:force});
   }).then(function(txt){
-    P.busy=false;
+    P.busy=false;if(force)P.force=false;
     var r=null;try{r=JSON.parse(txt)}catch(e){}
     if(r&&r.ok===false){syErr('⚠ السحابة رفضت الحفظ ('+(r.err||'')+') — محفوظ على الجهاز');return}
     syOk('☁ محفوظ على السحابة ✓');
@@ -535,7 +536,7 @@ function applyRemote(str){
 function restoreLatest(){
   if(!confirm('ترجع آخر نسخة محفوظة على السحابة؟\nهتستبدل اللي على الجهاز.'))return;
   pullRemote(function(str){
-    if(applyRemote(str)){if(canEdit())publish();alert('تم الاسترجاع ✓')}
+    if(applyRemote(str)){P.force=true;if(canEdit())publish();alert('تم الاسترجاع ✓')}
     else alert('مفيش نسخة مختلفة على السحابة');
   });
 }
@@ -552,7 +553,7 @@ function backupsOpen(){
     syGetQ('?a=get&id='+encodeURIComponent(pick)).then(function(t2){
       var r=null;try{r=JSON.parse(t2)}catch(e){}
       if(!r||!r.ok||!r.data){alert('مش لاقي النسخة دي');return}
-      if(applyRemote(r.data)){if(canEdit())publish();alert('تم الاسترجاع ✓')}
+      if(applyRemote(r.data)){P.force=true;if(canEdit())publish();alert('تم الاسترجاع ✓')}
       else alert('النسخة دي نفس اللي عندك');
     });
   });
@@ -575,7 +576,13 @@ function bootRole(done){
   bootRole(boot);
   function boot(){
   if(canEdit()){
-    publish();
+    pullRemote(function(str){
+      var d=null;try{d=str?JSON.parse(str):null}catch(e){d=null}
+      var ln=(S.log||[]).length,rn=(d&&d.log)?d.log.length:0;
+      var applied=false;
+      if(d&&d.menu&&d.menu.length&&rn>ln){applied=applyRemote(str);if(applied)syOk('☁ نزّلت أحدث نسخة من السحابة ✓')}
+      if(!applied)publish();
+    });
     setInterval(function(){if(document.visibilityState==='visible')publish()},120000);
     window.addEventListener('online',function(){publish()});
   }else{
