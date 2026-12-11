@@ -270,7 +270,8 @@ function anCard(){
  var top=names.slice().sort(function(x,y){return a.by[y].q-a.by[x].q}).slice(0,5);
  var bot=names.slice().sort(function(x,y){return a.by[x].q-a.by[y].q}).slice(0,5);
  function tbl(title,list){return'<div class="sect" style="margin-top:12px"><b>'+title+'</b><span class="badge">آخر 7 أيام</span></div><div class="soldwrap"><table class="sold"><thead><tr><th>الصنف</th><th>كمية</th><th>مبيعات</th><th>ربح</th></tr></thead><tbody>'+list.map(function(n){return'<tr><td>'+esc(n)+'</td><td class="q">'+a.by[n].q+'</td><td>'+money(a.by[n].t)+'</td><td>'+money(a.by[n].p)+'</td></tr>'}).join('')+'</tbody></table></div>'}
- var h='<div class="card"><div class="sect"><b>آخر 7 أيام</b><span class="badge">'+a.q+' قطعة</span></div><div class="stats">'+st('مبيعات',a.tot)+st('ربح',a.profit,1)+'</div>';
+ function mstat(l,v,big){return'<div class="stat"><span>'+l+'</span><b'+(big?' style="color:#4ade80"':'')+'>'+money(v)+'</b></div>'}
+ var h='<div class="card"><div class="sect"><b>آخر 7 أيام</b><span class="badge">'+a.q+' قطعة</span></div><div class="stats">'+mstat('مبيعات',a.tot)+mstat('ربح',a.profit,1)+'</div>';
  h+=tbl('الأكثر مبيعًا',top)+tbl('الأقل مبيعًا',bot);
  var hh={};
  lastDays(30).forEach(function(s){var k=hhmm(s.ts).slice(0,2);hh[k]=hh[k]||{n:0,t:0};hh[k].n++;hh[k].t+=s.total});
