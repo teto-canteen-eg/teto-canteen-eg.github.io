@@ -438,7 +438,7 @@ window.addEventListener('online',doSync);setInterval(doSync,60000);setTimeout(do
 /* ===== النشر (جهاز واحد بيعدّل) + العرض + النسخ الاحتياطية ===== */
 var STORE_URL='https://script.google.com/macros/s/AKfycbxGe8J1UU95mtZ7a4M192XwC9JSNGZz2xQ8kUs3EkA9hiSJBo2nbq1Zmk1gOp6p1tMf/exec';
 var ROLE_KEY='teto_role_v1',SNAP_KEY='teto_snaps_v1',DEV_KEY='teto_dev_v1';
-var P={busy:false,timer:null,pulling:false,dev:'',force:false};
+var P={busy:false,timer:null,pulling:false,dev:'',force:false,last:'',remote:null};
 
 function syStatus(t,c){var e=document.getElementById('sy');if(e){e.textContent=t;e.style.color=c||'#7dd3fc'}}
 function syOk(t){syStatus(t||'☁ محفوظ ✓','#86efac')}
@@ -502,18 +502,31 @@ function snapPush(str){
 
 function publish(){
   if(!canEdit()||P.busy||!STORE_URL)return;
+  var str=JSON.stringify(S);
+  if(str===P.last)return;
   var force=!!P.force;
   P.busy=true;syStatus('☁ بيحفظ...','#fbbf24');
-  var str=JSON.stringify(S);
   snapPush(str);
   syPack(str).then(function(p){
     return syPost({v:1,ns:'main',rev:0,dev:P.dev,ts:Date.now(),enc:p.enc,data:p.data,force:force});
   }).then(function(txt){
     P.busy=false;if(force)P.force=false;
     var r=null;try{r=JSON.parse(txt)}catch(e){}
-    if(r&&r.ok===false){syErr('⚠ السحابة رفضت الحفظ ('+(r.err||'')+') — محفوظ على الجهاز');return}
+    if(r&&r.ok===false){
+      syErr('⚠ السحابة رفضت الحفظ ('+(r.err||'')+') — محفوظ على الجهاز');
+      if(r.err==='salesdrop'||r.err==='buydrop'||r.err==='menu'||r.err==='stock'||r.err==='accounts'){
+        pullRemote(function(s2){if(applyRemote(s2)){P.force=false;publish()}});
+      }
+      return;
+    }
+    P.last=str;
     syOk('☁ محفوظ على السحابة ✓');
   }).catch(function(){P.busy=false;syErr()});
+}
+function richer(d){
+  if(!d||typeof d!=='object')return false;
+  var n=function(x){return (x||[]).length};
+  return n(d.log)>n(S.log)||n(d.buy)>n(S.buy)||n(d.shifts)>n(S.shifts)||n(d.counts)>n(S.counts);
 }
 function publishSoon(){if(!canEdit())return;clearTimeout(P.timer);P.timer=setTimeout(publish,1500)}
 
@@ -531,7 +544,7 @@ function applyRemote(str){
   var d=null;try{d=JSON.parse(str)}catch(e){return false}
   if(!d||!d.menu||!d.menu.length)return false;
   if(JSON.stringify(d)===JSON.stringify(S))return false;
-  S=d;saveLocal();render();return true;
+  S=d;P.last='';saveLocal();render();return true;
 }
 function restoreLatest(){
   if(!confirm('ترجع آخر نسخة محفوظة على السحابة؟\nهتستبدل اللي على الجهاز.'))return;
@@ -578,12 +591,19 @@ function bootRole(done){
   if(canEdit()){
     pullRemote(function(str){
       var d=null;try{d=str?JSON.parse(str):null}catch(e){d=null}
-      var ln=(S.log||[]).length,rn=(d&&d.log)?d.log.length:0;
-      var applied=false;
-      if(d&&d.menu&&d.menu.length&&rn>ln){applied=applyRemote(str);if(applied)syOk('☁ نزّلت أحدث نسخة من السحابة ✓')}
-      if(!applied)publish();
+      P.remote=d;
+      if(richer(d)&&applyRemote(str))syOk('☁ نزّلت أحدث نسخة من السحابة ✓');
+      publish();
     });
-    setInterval(function(){if(document.visibilityState==='visible')publish()},120000);
+    setInterval(function(){
+      if(document.visibilityState!=='visible')return;
+      pullRemote(function(str){
+        var d=null;try{d=str?JSON.parse(str):null}catch(e){d=null}
+        P.remote=d;
+        if(richer(d)&&applyRemote(str))syOk('☁ نزّلت أحدث نسخة من السحابة ✓');
+        publish();
+      });
+    },120000);
     window.addEventListener('online',function(){publish()});
   }else{
     pullRemote(function(str){applyRemote(str)});
