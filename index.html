@@ -63,7 +63,7 @@ if(!S.recipes)S.recipes={};
 if(!S.acc)S.acc=[];if(!S.accSeq)S.accSeq=0;
 if(S.moved){delete S.moved;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 var tab='sell',place='',cat='الكل',disc='',sel=PLACES[0],histDay='',accSel=0,accCat='الكل',accDisc='',repOpen={};
-function save(){saveLocal();syncSoon();syDirty()}
+function save(){saveLocal();publishSoon()}
 function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify(S));var t=new Date().toLocaleTimeString('ar-EG');var el=document.getElementById('st');if(el)el.textContent='✓ اتحفظ '+t}catch(e){var el2=document.getElementById('st');if(el2)el2.textContent='⚠ فشل الحفظ، اعمل نسخة احتياطية'}}
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
@@ -303,7 +303,8 @@ function csv(){
  return'\ufeff'+rows.map(function(r){return r.map(function(c){return'"'+String(c).replace(/"/g,'""')+'"'}).join(',')}).join('\n')}
 function dl(name,text,type){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:type}));a.download=name;a.click()}
 function vBk(){
- return'<div class="card"><b>الحفظ</b><p>كل حاجة بتتحفظ تلقائي في المتصفح ده على اللابتوب بعد كل عملية. لو مسحت بيانات المتصفح هتضيع، فاعمل نسخة احتياطية كل كام يوم.</p><button data-bk="1">تحميل نسخة احتياطية</button> <button data-csv="1">تحميل المبيعات (شيت Excel/CSV)</button> <button data-copy="1">نسخ مبيعات النهارده</button></p><div style="margin-top:14px;border-top:1px solid #ccc;padding-top:10px"><b>تصفير</b><p class="muted">بيمسح المبيعات والتاريخ والتقارير والمصاريف والشيفتات. الأسعار والأصناف والمخزون وعلي الحساب بيفضلوا. بينزل نسخة احتياطية الأول.</p><button class="red" data-reset="1">تصفير المبيعات والتقارير والتاريخ</button></div><p><p>استرجاع نسخة:</p><input type="file" id="rf" accept=".json"></div>'}
+ return'<div class="card"><b>النسخ على السحابة</b><p style="margin:6px 0">كل تعديل بيتحفظ على السحابة لوحده، والسحابة بتحتفظ بآخر 60 نسخة. لو حصلت مشكلة تقدر ترجع أي نسخة من هنا.</p><button data-bkl="1">النسخ المحفوظة على السحابة</button> <button data-bkr="1">استرجاع آخر نسخة</button></div>'+
+ '<div class="card"><b>الحفظ</b><p>كل حاجة بتتحفظ تلقائي في المتصفح ده على اللابتوب بعد كل عملية. لو مسحت بيانات المتصفح هتضيع، فاعمل نسخة احتياطية كل كام يوم.</p><button data-bk="1">تحميل نسخة احتياطية</button> <button data-csv="1">تحميل المبيعات (شيت Excel/CSV)</button> <button data-copy="1">نسخ مبيعات النهارده</button></p><div style="margin-top:14px;border-top:1px solid #ccc;padding-top:10px"><b>تصفير</b><p class="muted">بيمسح المبيعات والتاريخ والتقارير والمصاريف والشيفتات. الأسعار والأصناف والمخزون وعلي الحساب بيفضلوا. بينزل نسخة احتياطية الأول.</p><button class="red" data-reset="1">تصفير المبيعات والتقارير والتاريخ</button></div><p><p>استرجاع نسخة:</p><input type="file" id="rf" accept=".json"></div>'}
 function stockPieces(){var n=0;S.menu.forEach(function(m){if(recipeOf(m.id))return;var q=stk(m.id);if(q!=null)n+=q});return n}
 function vStock(){
  var pieces=stockPieces();
@@ -337,6 +338,9 @@ function render(){
 }
 document.getElementById('app').onclick=function(e){
  var t=e.target,g=function(k){return t.getAttribute(k)};
+ if(!canEdit()){alert('الجهاز ده للعرض بس — التعديل من اللابتوب.');return}
+ if(g('data-bkl')!==null){backupsOpen();return}
+ if(g('data-bkr')!==null){restoreLatest();return}
  if(g('data-accnew')!==null){var nm=prompt('اسم الشخص اللي هياخد علي الحساب:');if(!nm||!nm.trim())return;var na=accNew(nm.trim());accSel=na.id;accCat='الكل';accDisc='';save();render()}
  else if(g('data-accopen')){accSel=+g('data-accopen');accDisc='';accCat='الكل';render()}
  else if(g('data-accback')){accSel=0;render()}
@@ -431,17 +435,35 @@ function doSync(){
  })(0)}
 window.addEventListener('online',doSync);setInterval(doSync,60000);setTimeout(doSync,2500);
 /* ===== مزامنة بين الأجهزة (مخزن مشترك) ===== */
+/* ===== النشر (جهاز واحد بيعدّل) + العرض + النسخ الاحتياطية ===== */
 var STORE_URL='https://script.google.com/macros/s/AKfycbxGe8J1UU95mtZ7a4M192XwC9JSNGZz2xQ8kUs3EkA9hiSJBo2nbq1Zmk1gOp6p1tMf/exec';
-var SY_NS='main';
-var SY_META='teto_sync_meta_v1',SY_DEVKEY='teto_sync_dev';
-var SY={rev:0,base:null,busy:false,dirty:false,timer:null,dev:'',ok:false,tries:0};
+var ROLE_KEY='teto_role_v1',SNAP_KEY='teto_snaps_v1',DEV_KEY='teto_dev_v1';
+var P={busy:false,timer:null,pulling:false,dev:''};
 
 function syStatus(t,c){var e=document.getElementById('sy');if(e){e.textContent=t;e.style.color=c||'#7dd3fc'}}
-function syOk(){SY.ok=true;syStatus('☁ متزامن ✓','#86efac')}
-function syErr(){SY.ok=false;syStatus('⚠ مش متزامن — محفوظ على الجهاز','#fca5a5')}
-function syMetaGet(){try{var m=JSON.parse(localStorage.getItem(SY_META)||'null');return(m&&m.ns===SY_NS)?m:null}catch(e){return null}}
-function syMetaSet(){try{localStorage.setItem(SY_META,JSON.stringify({ns:SY_NS,rev:SY.rev,base:SY.base}))}catch(e){}}
-function syDevId(){try{var d=localStorage.getItem(SY_DEVKEY);if(!d){d='d'+Math.random().toString(36).slice(2,10);localStorage.setItem(SY_DEVKEY,d)}return d}catch(e){return 'dx'}}
+function syOk(t){syStatus(t||'☁ محفوظ ✓','#86efac')}
+function syErr(t){syStatus(t||'⚠ مش متصل — محفوظ على الجهاز','#fca5a5')}
+function roleGet(){try{return localStorage.getItem(ROLE_KEY)||''}catch(e){return ''}}
+function roleSet(r){try{localStorage.setItem(ROLE_KEY,r)}catch(e){};paintRole()}
+function canEdit(){return roleGet()!=='viewer'}
+function hasData(){return (S.log&&S.log.length>0)||(S.buy&&S.buy.length>0)||Object.keys(S.stock||{}).length>0||(S.menu&&S.menu.length>18)}
+function devId(){try{var d=localStorage.getItem(DEV_KEY);if(!d){d='d'+Math.random().toString(36).slice(2,8);localStorage.setItem(DEV_KEY,d)}return d}catch(e){return 'dx'}}
+
+function paintRole(){
+  var el=document.getElementById('rl');
+  if(!el){
+    el=document.createElement('span');el.id='rl';
+    el.style.cssText='font-size:11px;padding:2px 8px;border-radius:10px;margin-inline-start:8px;cursor:pointer;border:1px solid #7dd3fc;color:#7dd3fc';
+    var h=document.querySelector('header h1');
+    if(h)h.appendChild(el);
+    el.onclick=function(){
+      if(roleGet()==='viewer'){if(confirm('تخلي الجهاز ده هو اللي بيعدّل؟\nمش المفروض تعدّل من أكتر من جهاز في نفس الوقت.')){roleSet('writer');location.reload()}}
+      else{if(confirm('تخلي الجهاز ده للعرض بس؟\nهيقدر يشوف الأرقام بس من غير ما يعدّل.')){roleSet('viewer');location.reload()}}
+    };
+  }
+  if(roleGet()==='viewer'){el.textContent='👁 عرض فقط';el.style.color='#fbbf24';el.style.borderColor='#fbbf24'}
+  else{el.textContent='✏️ بيعدّل';el.style.color='#86efac';el.style.borderColor='#86efac'}
+}
 
 function syB64(u8){var s='';for(var i=0;i<u8.length;i++)s+=String.fromCharCode(u8[i]);return btoa(s)}
 function syUnb64(b){var s=atob(b),u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u}
@@ -464,191 +486,106 @@ function syUnpack(rec){
   }
   return Promise.resolve(String(rec.data));
 }
-function syGet(){
-  return fetch(STORE_URL+'?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){
-    if(!t)return null;
-    var o;try{o=JSON.parse(t)}catch(e){return null}
-    if(!o||o.ns!==SY_NS||typeof o.data!=='string')return null;
-    return o;
-  });
-}
-function syPost(rec){
-  return fetch(STORE_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(rec)}).then(function(r){return r.text()}).then(function(){return true});
-}
+function syPost(rec){return fetch(STORE_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(rec)}).then(function(r){return r.text()})}
+function syGetQ(q){return fetch(STORE_URL+(q||'')+(q?'&':'?')+'t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()})}
 
-/* ---- merge helpers ---- */
-function syEq(a,b){return JSON.stringify(a)===JSON.stringify(b)}
-function syNum(b,l,r){
-  var lv=(typeof l==='number')?l:0,rv=(typeof r==='number')?r:0;
-  if(typeof b!=='number')return Math.max(lv,rv);
-  return lv+rv-b;
-}
-function syMap(b,l,r,isNum){
-  b=b||{};l=l||{};r=r||{};
-  var out={},keys={};
-  [b,l,r].forEach(function(o){Object.keys(o).forEach(function(k){keys[k]=1})});
-  Object.keys(keys).forEach(function(k){
-    var hasL=k in l,hasR=k in r,hasB=k in b,lv=l[k],rv=r[k],bv=b[k];
-    if(hasL&&hasR){
-      if(syEq(lv,rv)){out[k]=lv;return}
-      if(hasB&&syEq(lv,bv)){out[k]=rv;return}
-      if(hasB&&syEq(rv,bv)){out[k]=lv;return}
-      out[k]=isNum?syNum(bv,lv,rv):lv;return;
-    }
-    if(hasL&&!hasR){if(hasB&&syEq(lv,bv))return;out[k]=lv;return}
-    if(!hasL&&hasR){if(hasB&&syEq(rv,bv))return;out[k]=rv;return}
-  });
-  return out;
-}
-function syArr(b,l,r,kf,itemMerge){
-  b=b||[];l=l||[];r=r||[];
-  var bm={},lm={},rm={},keys=[],seen={};
-  b.forEach(function(x){bm[kf(x)]=x});
-  l.forEach(function(x){lm[kf(x)]=x});
-  r.forEach(function(x){rm[kf(x)]=x});
-  [l,r].forEach(function(a){a.forEach(function(x){var k=kf(x);if(!seen[k]){seen[k]=1;keys.push(k)}})});
-  var out=[];
-  keys.forEach(function(k){
-    var hasL=k in lm,hasR=k in rm,hasB=k in bm,lv=lm[k],rv=rm[k],bv=bm[k];
-    if(hasL&&hasR){
-      if(syEq(lv,rv)){out.push(lv);return}
-      if(hasB&&syEq(lv,bv)){out.push(rv);return}
-      if(hasB&&syEq(rv,bv)){out.push(lv);return}
-      out.push(itemMerge?itemMerge(bv,lv,rv):lv);return;
-    }
-    if(hasL&&!hasR){if(hasB&&syEq(lv,bv))return;out.push(lv);return}
-    if(!hasL&&hasR){if(hasB&&syEq(rv,bv))return;out.push(rv);return}
-  });
-  return out;
-}
-function syItems(b,l,r){
-  return syArr(b,l,r,function(x){return x.id+'|'+x.price},function(bv,lv,rv){
-    var o={};Object.keys(lv).forEach(function(k){o[k]=lv[k]});
-    o.q=syNum(bv?bv.q:undefined,lv.q,rv.q);
-    return o;
-  });
-}
-function syOpen(b,l,r){
-  b=b||{};l=l||{};r=r||{};
-  var out={},keys={};
-  [b,l,r].forEach(function(o){Object.keys(o).forEach(function(k){keys[k]=1})});
-  Object.keys(keys).forEach(function(p){
-    var hasL=p in l,hasR=p in r,hasB=p in b,bv=b[p],lv=l[p],rv=r[p];
-    if(hasL&&hasR){
-      if(syEq(lv,rv)){out[p]=lv;return}
-      if(hasB&&syEq(lv,bv)){out[p]=rv;return}
-      if(hasB&&syEq(rv,bv)){out[p]=lv;return}
-      out[p]=syItems(bv,lv,rv);return;
-    }
-    if(hasL&&!hasR){if(hasB&&syEq(lv,bv))return;out[p]=lv;return}
-    if(!hasL&&hasR){if(hasB&&syEq(rv,bv))return;out[p]=rv;return}
-  });
-  Object.keys(out).forEach(function(p){if(!out[p]||!out[p].length)delete out[p]});
-  return out;
-}
-function syAccMerge(b,l,r){
-  b=b||{};l=l||{};r=r||{};
-  return {
-    id:l.id,
-    name:(l.name!==undefined?l.name:r.name),
-    items:syItems(b.items,l.items,r.items),
-    adv:syNum(b.adv,l.adv,r.adv),
-    pays:syArr(b.pays,l.pays,r.pays,function(x){return x.ts+'|'+x.amt}),
-    ts:Math.max(+l.ts||0,+r.ts||0)
-  };
-}
-function syMerge(base,local,remote){
-  var b=base||{},l=local||{},r=remote||{};
-  var m={};
-  m.menu=syArr(b.menu,l.menu,r.menu,function(x){return 'm'+x.id});
-  m.log=syArr(b.log,l.log,r.log,function(s){return s.ts+'|'+(s.place||'')+'|'+s.total},null).sort(function(a,c){return a.ts-c.ts});
-  m.exp=syArr(b.exp,l.exp,r.exp,function(x){return x.ts+'|'+x.name+'|'+x.amt}).sort(function(a,c){return a.ts-c.ts});
-  m.shifts=syArr(b.shifts,l.shifts,r.shifts,function(x){return x.start+'|'+x.end}).sort(function(a,c){return a.start-c.start});
-  m.counts=syArr(b.counts,l.counts,r.counts,function(x){return String(x.ts)}).sort(function(a,c){return a.ts-c.ts});
-  m.acc=syArr(b.acc,l.acc,r.acc,function(x){return 'a'+x.id},syAccMerge).sort(function(a,c){return a.id-c.id});
-  m.open=syOpen(b.open,l.open,r.open);
-  m.stock=syMap(b.stock,l.stock,r.stock,true);
-  m.barcodes=syMap(b.barcodes,l.barcodes,r.barcodes,false);
-  m.recipes=syMap(b.recipes,l.recipes,r.recipes,false);
-  m.nextId=Math.max(+l.nextId||0,+r.nextId||0);
-  m.accSeq=Math.max(+l.accSeq||0,+r.accSeq||0);
-  m.shiftAt=Math.max(+l.shiftAt||0,+r.shiftAt||0);
-  m.hideShift=(l.hideShift!==undefined?l.hideShift:r.hideShift);
-  Object.keys(l).forEach(function(k){if(!(k in m))m[k]=l[k]});
-  return m;
-}
-
-/* ---- sync engine ---- */
-function syDirty(){
-  SY.dirty=true;
-  clearTimeout(SY.timer);
-  SY.timer=setTimeout(function(){sySync()},1200);
-  if(SY.ok)syStatus('☁ هيحفظ...','#fbbf24');
-}
-function syBackupOnce(){
+function snapsGet(){try{return JSON.parse(localStorage.getItem(SNAP_KEY)||'[]')}catch(e){return []}}
+function snapPush(str){
   try{
-    if(localStorage.getItem('teto_sync_backup_done')==='1')return;
-    if(localStorage.getItem(KEY)){
-      dl('teto-canteen-before-sync-'+day(Date.now())+'.json',JSON.stringify(S),'application/json');
-    }
-    localStorage.setItem('teto_sync_backup_done','1');
+    var a=snapsGet();
+    if(a.length&&a[a.length-1].d===str)return;
+    a.push({t:Date.now(),d:str});
+    while(a.length>20)a.shift();
+    localStorage.setItem(SNAP_KEY,JSON.stringify(a));
   }catch(e){}
 }
-function sySync(){
-  if(SY.busy)return;
-  SY.busy=true;
-  var localStr=JSON.stringify(S);
-  syGet().then(function(remote){
-    if(!remote){
-      if(localStorage.getItem(KEY)){return syPushNow(localStr,0)}
-      SY.busy=false;syOk();return;
-    }
-    return syUnpack(remote).then(function(remoteStr){
-      if(remoteStr===null||remoteStr===undefined){return syPushNow(localStr,0)}
-      if(remoteStr===localStr){SY.base=localStr;syMetaSet();SY.busy=false;syOk();return}
-      var meta=syMetaGet();
-      if(!meta&&!localStorage.getItem(KEY)){
-        S=JSON.parse(remoteStr);saveLocal();render();
-        SY.base=remoteStr;SY.rev=remote.rev||0;syMetaSet();SY.busy=false;syOk();return;
-      }
-      var baseStr=meta&&meta.base?meta.base:null;
-      var merged=syMerge(baseStr?JSON.parse(baseStr):null,JSON.parse(localStr),JSON.parse(remoteStr));
-      var mergedStr=JSON.stringify(merged);
-      if(mergedStr!==localStr){S=merged;saveLocal();render()}
-      SY.base=remoteStr;SY.rev=remote.rev||0;syMetaSet();
-      if(mergedStr!==remoteStr){return syPushNow(mergedStr,0)}
-      SY.busy=false;SY.dirty=false;syOk();
+
+function publish(){
+  if(!canEdit()||P.busy||!STORE_URL)return;
+  P.busy=true;syStatus('☁ بيحفظ...','#fbbf24');
+  var str=JSON.stringify(S);
+  snapPush(str);
+  syPack(str).then(function(p){
+    return syPost({v:1,ns:'main',rev:0,dev:P.dev,ts:Date.now(),enc:p.enc,data:p.data});
+  }).then(function(txt){
+    P.busy=false;
+    var r=null;try{r=JSON.parse(txt)}catch(e){}
+    if(r&&r.ok===false){syErr('⚠ السحابة رفضت الحفظ ('+(r.err||'')+') — محفوظ على الجهاز');return}
+    syOk('☁ محفوظ على السحابة ✓');
+  }).catch(function(){P.busy=false;syErr()});
+}
+function publishSoon(){if(!canEdit())return;clearTimeout(P.timer);P.timer=setTimeout(publish,1500)}
+
+function pullRemote(cb){
+  if(P.pulling||!STORE_URL)return;
+  P.pulling=true;
+  syGetQ('').then(function(t){
+    var o=null;try{o=JSON.parse(t)}catch(e){}
+    if(!o||!o.data){P.pulling=false;if(cb)cb(null,o);return}
+    return syUnpack(o).then(function(str){P.pulling=false;if(cb)cb(str,o)});
+  }).catch(function(){P.pulling=false});
+}
+function applyRemote(str){
+  if(!str)return false;
+  var d=null;try{d=JSON.parse(str)}catch(e){return false}
+  if(!d||!d.menu||!d.menu.length)return false;
+  if(JSON.stringify(d)===JSON.stringify(S))return false;
+  S=d;saveLocal();render();return true;
+}
+function restoreLatest(){
+  if(!confirm('ترجع آخر نسخة محفوظة على السحابة؟\nهتستبدل اللي على الجهاز.'))return;
+  pullRemote(function(str){
+    if(applyRemote(str)){if(canEdit())publish();alert('تم الاسترجاع ✓')}
+    else alert('مفيش نسخة مختلفة على السحابة');
+  });
+}
+function backupsOpen(){
+  syGetQ('?a=list').then(function(t){
+    var o=null;try{o=JSON.parse(t)}catch(e){}
+    if(!o||!o.items||!o.items.length){alert('مفيش نسخ محفوظة على السحابة');return}
+    var msg=o.items.map(function(it){
+      var c=it.c||{},d=new Date(it.ts);
+      return it.id+') '+d.toLocaleString('ar-EG')+' — '+(c.log||0)+' بيعة، '+(c.menu||0)+' صنف';
+    }).join('\n');
+    var pick=prompt('النسخ المحفوظة على السحابة:\n\n'+msg+'\n\nاكتب رقم النسخة اللي ترجعها:',String(o.items[0].id));
+    if(!pick)return;
+    syGetQ('?a=get&id='+encodeURIComponent(pick)).then(function(t2){
+      var r=null;try{r=JSON.parse(t2)}catch(e){}
+      if(!r||!r.ok||!r.data){alert('مش لاقي النسخة دي');return}
+      if(applyRemote(r.data)){if(canEdit())publish();alert('تم الاسترجاع ✓')}
+      else alert('النسخة دي نفس اللي عندك');
     });
-  }).catch(function(){SY.busy=false;syErr()});
+  });
 }
-function syPushNow(str,n){
-  if(n>2){SY.busy=false;SY.dirty=true;syErr();return Promise.resolve()}
-  syStatus('☁ بيحفظ...','#fbbf24');
-  return syPack(str).then(function(p){
-    var rec={v:1,ns:SY_NS,rev:(SY.rev||0)+1,dev:SY.dev,ts:Date.now(),enc:p.enc,data:p.data};
-    return syPost(rec).then(function(){
-      return syGet().then(function(got){
-        if(got&&got.dev===SY.dev&&got.ts===rec.ts){
-          SY.rev=rec.rev;SY.base=str;SY.dirty=false;syMetaSet();SY.busy=false;syOk();return;
-        }
-        SY.busy=false;return sySync();
-      });
-    });
-  }).catch(function(){SY.busy=false;SY.dirty=true;syErr()});
+
+function bootRole(done){
+  if(roleGet()){done();return}
+  syGetQ('').then(function(t){
+    var o=null;try{o=JSON.parse(t)}catch(e){}
+    var owner=o&&o.dev?String(o.dev):'';
+    var me=devId();
+    roleSet((!owner||owner===me)?'writer':'viewer');
+    done();
+  }).catch(function(){roleSet(hasData()?'writer':'viewer');done()});
 }
-function syStart(){
-  SY.dev=syDevId();
-  var meta=syMetaGet();
-  if(meta){SY.rev=meta.rev||0;SY.base=meta.base||null}
-  syStatus('☁ بيوصل...','#7dd3fc');
-  syBackupOnce();
-  setTimeout(function(){sySync()},800);
-}
-setInterval(function(){if(document.visibilityState==='visible')sySync()},30000);
-window.addEventListener('focus',function(){sySync()});
-document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')sySync()});
-window.addEventListener('online',function(){sySync()});
-syStart();
+
+(function(){
+  P.dev=devId();
+  paintRole();
+  bootRole(boot);
+  function boot(){
+  if(canEdit()){
+    publish();
+    setInterval(function(){if(document.visibilityState==='visible')publish()},120000);
+    window.addEventListener('online',function(){publish()});
+  }else{
+    pullRemote(function(str){applyRemote(str)});
+    setInterval(function(){if(document.visibilityState==='visible')pullRemote(function(str){applyRemote(str)})},30000);
+    window.addEventListener('focus',function(){pullRemote(function(str){applyRemote(str)})});
+    document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')pullRemote(function(str){applyRemote(str)})});
+  }
+  }
+})();
 
 </script>
 </body>
