@@ -85,8 +85,8 @@ function stockProfit(){return S.menu.reduce(function(t,m){if(recipeOf(m.id))retu
 function addTo(list,m,p){var f=list.find(function(x){return x.id===m.id&&x.price===p});if(f)f.q++;else list.push({id:m.id,name:m.name,price:p,cost:m.cost,q:1})}
 function acc(id){return S.acc.filter(function(a){return a.id===id})[0]}
 function accBal(a){return sum(a.items)-(a.adv||0)}
-function accTot(){return S.acc.reduce(function(t,a){return t+accBal(a)},0)}
-function accCnt(){return S.acc.filter(function(a){return accBal(a)>0}).length}
+function accTot(){return (S.acc||[]).reduce(function(t,a){return t+accBal(a)},0)}
+function accCnt(){return (S.acc||[]).filter(function(a){return accBal(a)>0}).length}
 function accNew(n){var a={id:++S.accSeq,name:n,items:[],adv:0,pays:[],ts:Date.now()};S.acc.push(a);return a}
 function accAdd(a,m,p){if(!a.items.length)a.ts=Date.now();var pr=p==null?m.price:p;addTo(a.items,m,pr);stkOut(m.id,1);save();render()}
 function accPayAll(a,disc){
@@ -236,7 +236,7 @@ function vPlaces(){
  h+='<div style="margin-top:8px"><button class="grn" data-movedev="1">انقل الجهاز</button></div></div>';
  return h}
 function expSum(d){return S.exp.filter(function(e){return!d||day(e.ts)===d}).reduce(function(t,e){return t+e.amt},0)}
-function itemsHtmlH(s){return s.items.map(function(x,i){return'<div class="row"><span>'+esc(x.name)+' × '+x.q+'</span><span>'+money(x.price*x.q)+' <button class="sec" data-ret="'+s.ts+'|'+i+'">مرتجع 1</button> <button class="red" data-delit="'+s.ts+'|'+i+'">حذف الصنف</button></span></div>'}).join('')}
+function itemsHtmlH(s){return (s.items||[]).map(function(x,i){return'<div class="row"><span>'+esc(x.name)+' × '+x.q+'</span><span>'+money(x.price*x.q)+' <button class="sec" data-ret="'+s.ts+'|'+i+'">مرتجع 1</button> <button class="red" data-delit="'+s.ts+'|'+i+'">حذف الصنف</button></span></div>'}).join('')}
 function vExp(){
  var h='<div class="card"><b>مصروف جديد</b><div class="row"><input id="en" placeholder="البند (مثلا: بضاعة، كهربا، عامل)"><input class="n" id="ea" type="number" placeholder="المبلغ"><button class="grn" data-addexp="1">أضف</button></div></div>';
  var ds={};S.exp.forEach(function(e){ds[day(e.ts)]=1});
@@ -259,7 +259,7 @@ function vHist(){
  L.filter(function(s){return s.place}).forEach(function(s){h+='<div class="card"><div class="row"><b>'+s.place+' - '+tm(s.ts)+'</b><span>'+money(s.total)+(s.discount?' (خصم '+s.discount+')':'')+' <button class="red" data-del="'+s.ts+'">حذف الحساب</button></span></div>'+itemsHtmlH(s)+'</div>'});
  if(!L.length)h+='<p class="muted">مفيش مبيعات في اليوم ده.</p>';
  return h}
-function repData(L){var by={},tot=0,cost=0,q=0;L.forEach(function(s){var sc=0;s.items.forEach(function(x){by[x.name]=by[x.name]||{q:0,t:0};by[x.name].q+=x.q;by[x.name].t+=x.price*x.q;q+=x.q;sc+=(x.cost||0)*x.q});tot+=s.total;cost+=sc});return{by:by,tot:tot,cost:cost,q:q}}
+function repData(L){var by={},tot=0,cost=0,q=0;(L||[]).forEach(function(s){var sc=0;(s.items||[]).forEach(function(x){by[x.name]=by[x.name]||{q:0,t:0};by[x.name].q+=x.q;by[x.name].t+=x.price*x.q;q+=x.q;sc+=(x.cost||0)*x.q});tot+=s.total;cost+=sc});return{by:by,tot:tot,cost:cost,q:q}}
 function prevYM(ym){var y=+ym.slice(0,4),m=+ym.slice(5,7)-1;if(m===0){y--;m=12}return y+'-'+(m<10?'0':'')+m}
 function lastDays(n){var lim=Date.now()-n*86400000;return S.log.filter(function(s){return s.ts>=lim})}
 function aStat(L){var by={},tot=0,cost=0,q=0;L.forEach(function(s){var sc=0;(s.items||[]).forEach(function(x){var k=x.name;by[k]=by[k]||{q:0,t:0,p:0};by[k].q+=x.q;by[k].t+=x.price*x.q;by[k].p+=(x.price-(x.cost||0))*x.q;sc+=(x.cost||0)*x.q;q+=x.q});tot+=s.total;cost+=sc});return{by:by,tot:tot,cost:cost,q:q,profit:tot-cost}}
@@ -279,6 +279,7 @@ function anCard(){
  if(ks.length)h+='<div class="sect" style="margin-top:12px"><b>أحسن ساعات البيع</b><span class="badge">آخر 30 يوم</span></div><div class="soldwrap"><table class="sold"><thead><tr><th>الساعة</th><th>فواتير</th><th>مبيعات</th></tr></thead><tbody>'+ks.map(function(k){return'<tr><td>'+k+':00</td><td class="q">'+hh[k].n+'</td><td>'+money(hh[k].t)+'</td></tr>'}).join('')+'</tbody></table></div>';
  return h+'</div>'}
 function vRep(){
+ S.log=S.log||[];S.exp=S.exp||[];S.acc=S.acc||[];
  var dm={};
  S.log.forEach(function(s){var d=day(s.ts);(dm[d]=dm[d]||{L:[],E:[]}).L.push(s)});
  S.exp.forEach(function(e){var d=day(e.ts);(dm[d]=dm[d]||{L:[],E:[]}).E.push(e)});
@@ -298,7 +299,7 @@ function vRep(){
  ds.forEach(function(d,i){
   var o=dm[d],c=calc(o.L,o.E),r=c.r;
   var names=Object.keys(r.by).sort(function(a,b){return r.by[b].t-r.by[a].t});
-  var pr={};o.L.forEach(function(s){s.items.forEach(function(x){pr[x.name]=(pr[x.name]||0)+(x.price-(x.cost||0))*x.q})});
+  var pr={};o.L.forEach(function(s){(s.items||[]).forEach(function(x){pr[x.name]=(pr[x.name]||0)+(x.price-(x.cost||0))*x.q})});
   var disc=o.L.reduce(function(t,s){return t+(s.discount||0)},0);
   var isOpen=repOpen[d]===undefined?(i<2):repOpen[d];
   h+='<details class="card"'+(isOpen?' open':'')+' ontoggle="repOpen[\''+d+'\']=this.open"><summary style="cursor:pointer;font-weight:700;font-size:16px">'+d+' <span class="badge">صافي '+money(c.net)+'</span></summary>';
@@ -323,7 +324,7 @@ function csv(){
  return'\ufeff'+rows.map(function(r){return r.map(function(c){return'"'+String(c).replace(/"/g,'""')+'"'}).join(',')}).join('\n')}
 function dl(name,text,type){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:type}));a.download=name;a.click()}
 function vBk(){
- return'<div class="card"><b>النسخ على السحابة</b><p style="margin:6px 0">كل تعديل بيتحفظ على السحابة لوحده، والسحابة بتحتفظ بآخر 60 نسخة. لو حصلت مشكلة تقدر ترجع أي نسخة من هنا.</p><button data-bkl="1">النسخ المحفوظة على السحابة</button> <button data-bkr="1">استرجاع آخر نسخة</button></div>'+
+ return'<div class="card"><b>النسخ على السحابة</b> <span class="muted" style="font-size:12px">نسخة الموقع 4.2</span><p style="margin:6px 0">كل تعديل بيتحفظ على السحابة لوحده، والسحابة بتحتفظ بآخر 60 نسخة. لو حصلت مشكلة تقدر ترجع أي نسخة من هنا.</p><button data-bkl="1">النسخ المحفوظة على السحابة</button> <button data-bkr="1">استرجاع آخر نسخة</button></div>'+
  '<div class="card"><b>الحفظ</b><p>كل حاجة بتتحفظ تلقائي في المتصفح ده على اللابتوب بعد كل عملية. لو مسحت بيانات المتصفح هتضيع، فاعمل نسخة احتياطية كل كام يوم.</p><button data-bk="1">تحميل نسخة احتياطية</button> <button data-csv="1">تحميل المبيعات (شيت Excel/CSV)</button> <button data-copy="1">نسخ مبيعات النهارده</button></p><div style="margin-top:14px;border-top:1px solid #ccc;padding-top:10px"><b>تصفير</b><p class="muted">بيمسح المبيعات والتاريخ والتقارير والمصاريف والشيفتات. الأسعار والأصناف والمخزون وعلي الحساب بيفضلوا. بينزل نسخة احتياطية الأول.</p><button class="red" data-reset="1">تصفير المبيعات والتقارير والتاريخ</button></div><p><p>استرجاع نسخة:</p><input type="file" id="rf" accept=".json"></div>'}
 function stockPieces(){var n=0;S.menu.forEach(function(m){if(recipeOf(m.id))return;var q=stk(m.id);if(q!=null)n+=q});return n}
 function vStock(){
@@ -354,7 +355,7 @@ function vStock(){
  return h}
 function render(){
  ensureRecipes();nav();var a=document.getElementById('app');
- a.innerHTML=tab==='sell'?vSell():tab==='places'?vPlaces():tab==='acc'?vAcc():tab==='hist'?vHist():tab==='exp'?vExp():tab==='rep'?vRep():tab==='stock'?vStock():tab==='menu'?vMenu():vBk();
+ var _c;try{_c=tab==='sell'?vSell():tab==='places'?vPlaces():tab==='acc'?vAcc():tab==='hist'?vHist():tab==='exp'?vExp():tab==='rep'?vRep():tab==='stock'?vStock():tab==='menu'?vMenu():vBk()}catch(e){_c='<div class="card"><b>حصل خطأ في الشاشة دي</b><p class="muted">'+esc(String(e&&e.message||e))+'</p><p class="muted">جرّب تحدّث الصفحة، ولو فضلت المشكلة ابعت الرسالة دي.</p></div>'}a.innerHTML=_c;tab==='places'?vPlaces():tab==='acc'?vAcc():tab==='hist'?vHist():tab==='exp'?vExp():tab==='rep'?vRep():tab==='stock'?vStock():tab==='menu'?vMenu():vBk();
 }
 document.getElementById('app').onclick=function(e){
  var t=e.target,g=function(k){return t.getAttribute(k)};
