@@ -311,7 +311,7 @@ function vRep(){
  Object.keys(months).sort().reverse().forEach(function(m){
   var c=calc(months[m].L,months[m].E);
   var pmk=prevYM(m),pmn=mnet[pmk],dlt=pmn?((c.net-pmn)/pmn*100):null;
-  h+='<div class="card"><div class="sect"><b>ملخص شهر '+m+'</b><span class="badge">'+c.r.q+' قطعة</span></div><div class="stats">'+st('إجمالي المبيعات',c.r.tot)+st('البضاعة',c.r.cost)+st('الربح',c.profit)+st('المصاريف',c.ex)+st('من فلوس البضاعة',c.gex)+st('صافي الربح',c.net,1)+'</div>'+(dlt===null?'':'<div class="totline">'+(dlt>=0?'▲ +':'▼ ')+dlt.toFixed(1)+'% عن '+pmk+'</div>')+'</div>'});
+  h+='<div class="card"><div class="sect"><b>ملخص شهر '+m+'</b><span class="badge">'+c.r.q+' قطعة</span></div><div class="stats">'+st('إجمالي المبيعات',c.r.tot)+st('البضاعة',c.r.cost)+st('الربح',c.profit)+st('المصاريف',c.ex)+st('من فلوس البضاعة',c.gex)+st('صافي الربح',c.net,1)+'</div><div class="totline">الإجمالي المتاح من السيستم حتى نهاية الشهر: '+money(availableThrough(m+'-99'))+'</div>'+(dlt===null?'':'<div class="totline">'+(dlt>=0?'▲ +':'▼ ')+dlt.toFixed(1)+'% عن '+pmk+'</div>')+'</div>'});
  h+='<h3 style="margin:16px 4px 4px">التقرير اليومي</h3>';
  ds.forEach(function(d,i){
   var o=dm[d],c=calc(o.L,o.E),r=c.r;
@@ -320,7 +320,7 @@ function vRep(){
   var disc=o.L.reduce(function(t,s){return t+(s.discount||0)},0);
   var isOpen=repOpen[d]===undefined?(i<2):repOpen[d];
   h+='<details class="card"'+(isOpen?' open':'')+' ontoggle="repOpen[\''+d+'\']=this.open"><summary style="cursor:pointer;font-weight:700;font-size:16px">'+d+' <span class="badge">صافي '+money(c.net)+'</span></summary>';
-  h+='<div class="stats s7">'+st('إجمالي المبيعات',r.tot)+st('البضاعة',r.cost)+st('الربح',c.profit)+st('المصاريف',c.ex)+st('من فلوس البضاعة',c.gex)+st('صافي الربح',c.net,1)+st('المفروض في الدرج',c.cash)+'</div><div class="totline">الإجمالي المتاح من السيستم حتى نهاية الشهر: '+money(availableThrough(m+'-99'))+'</div>';
+  h+='<div class="stats s7">'+st('إجمالي المبيعات',r.tot)+st('البضاعة',r.cost)+st('الربح',c.profit)+st('المصاريف',c.ex)+st('من فلوس البضاعة',c.gex)+st('صافي الربح',c.net,1)+st('المفروض في الدرج',c.cash)+'</div><div class="totline">الإجمالي المتاح من السيستم حتى اليوم: '+money(availableThrough(d))+'</div>';
   h+='<div class="sect" style="margin-top:12px"><b>الأصناف</b><span class="badge">'+r.q+' قطعة</span></div>';
   if(names.length){h+='<div class="soldwrap"><table class="sold"><thead><tr><th>الصنف</th><th>الكمية</th><th>الربح</th><th>الإجمالي</th></tr></thead><tbody>'+names.map(function(n){return'<tr><td>'+esc(n)+'</td><td class="q">'+r.by[n].q+'</td><td>'+money(pr[n])+'</td><td>'+money(r.by[n].t)+'</td></tr>'}).join('')+'</tbody><tfoot><tr><th>الإجمالي</th><th>'+r.q+'</th><th>'+money(c.profit+disc)+'</th><th>'+money(r.tot+disc)+'</th></tr></tfoot></table></div>';
    if(disc)h+='<div class="totline">خصومات: '+money(disc)+' (محسوبة في إجمالي المبيعات فوق)</div>'}
