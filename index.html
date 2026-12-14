@@ -156,21 +156,23 @@ function expIn(L,g){return (L||[]).filter(function(e){return isG(e)===!!g}).redu
 function shExpL(){return S.exp.filter(function(e){return day(e.ts)===day(Date.now())&&e.ts>(S.shiftAt||0)})}
 function shExp(){return expIn(shExpL(),false)}
 function shGoods(){return expIn(shExpL(),true)}
+function availableThrough(d){return repData((S.log||[]).filter(function(x){return day(x.ts)<=d})).tot-expIn((S.exp||[]).filter(function(x){return day(x.ts)<=d}),false)-expIn((S.exp||[]).filter(function(x){return day(x.ts)<=d}),true)}
 function endShift(){var r=todayStats(),ex=shExp(),gx=shGoods(),net=r.tot-r.cost-ex;
  var op=PLACES.filter(function(p){return(S.open[p]||[]).length});
- var msg='إنهاء الشيفت؟\nالمبيعات: '+r.tot+' ج\nالربح: '+(r.tot-r.cost)+' ج\nالمصاريف: '+ex+' ج\nمن فلوس البضاعة: '+gx+' ج\nالصافي: '+net+' ج\nالمفروض في الدرج: '+(r.tot-ex-gx)+' ج';
+ var drawer=r.tot-ex;var msg='إنهاء الشيفت؟\nالمبيعات: '+r.tot+' ج\nالربح: '+(r.tot-r.cost)+' ج\nالمصاريف: '+ex+' ج\nمن فلوس البضاعة: '+gx+' ج\nالصافي: '+net+' ج\nالمفروض في الدرج: '+drawer+' ج';
  if(op.length)msg+='\n\n⚠ في حسابات لسه مفتوحة ومش اتحاسبت: '+op.join('، ')+'\n(هتفضل مفتوحة في الشيفت الجديد)';
  var accs=S.acc.filter(function(a){return accBal(a)>0});
  if(accs.length)msg+='\n\n⚠ علي الحساب لسه عند: '+accs.map(function(a){return a.name+' ('+accBal(a)+' ج)'}).join('، ');
  if(!confirm(msg))return;
  S.shifts.push({start:S.shiftAt||0,end:Date.now(),tot:r.tot,cost:r.cost,exp:ex,gx:gx,q:r.q});
- S.shiftAt=Date.now();save();render();alert('الشيفت خلص ✓\nمبيعات: '+r.tot+' ج | الصافي: '+net+' ج | في الدرج: '+(r.tot-ex-gx)+' ج\nدلوقتي شيفت جديد من الصفر.')}
+ S.shiftAt=Date.now();save();render();alert('الشيفت خلص ✓\nمبيعات: '+r.tot+' ج | الصافي: '+net+' ج | في الدرج: '+drawer+' ج\nدلوقتي شيفت جديد من الصفر.')}
 function eyeIcon(open){return '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
  +(open?'<path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/>'
  :'<path d="M17.94 17.94A10.07 10.07 0 0 1 12 19c-7 0-11-7-11-7a18.4 18.4 0 0 1 5.06-5.94M9.9 4.24A9.1 9.1 0 0 1 12 5c7 0 11 7 11 7a18.4 18.4 0 0 1-2.16 3.19"/><path d="M9.9 9.9a3 3 0 0 0 4.24 4.24"/><line x1="1" y1="1" x2="23" y2="23"/>')
  +'</svg>'}
 function vSell(){
- var r=todayStats(),ex=shExp(),gx=shGoods(),net=r.tot-r.cost-ex;
+ var r=todayStats(),ex=shExp(),gx=shGoods(),net=r.tot-r.cost-ex,drawer=r.tot-ex;
+ var allSales=repData(S.log||[]).tot,allNormalExp=expIn(S.exp||[],false),allGoodsDraw=expIn(S.exp||[],true),available=allSales-allNormalExp-allGoodsDraw;
  var hid=!!S.hideShift;
  var h='<div class="card"><div class="sect"><b>الشيفت الحالي (النهارده)</b><button class="sec eye" data-shifthide="1" aria-label="'+(hid?'إظهار الشيفت':'إخفاء الشيفت')+'" title="'+(hid?'إظهار':'إخفاء')+'">'+eyeIcon(!hid)+'</button></div>';
  if(!hid)h+='<div class="stats s7">'
@@ -180,9 +182,10 @@ function vSell(){
   +'<div class="stat"><span>المصاريف</span><b>'+money(ex)+'</b></div>'
   +'<div class="stat"><span>من فلوس البضاعة</span><b>'+money(gx)+'</b></div>'
   +'<div class="stat"><span>الصافي بعد المصاريف</span><b>'+money(net)+'</b></div>'
-  +'<div class="stat"><span>المفروض في الدرج</span><b>'+money(r.tot-ex-gx)+'</b></div>'
+  +'<div class="stat"><span>المفروض في الدرج</span><b>'+money(drawer)+'</b></div>'
   +'</div>'+(accTot()>0?'<div class="totline">علي الحساب (لسه مش محصل): <b>'+money(accTot())+'</b> عند '+accCnt()+' أشخاص</div>':'')
-  +'<div class="totline">الدرج = مبيعات − مصاريف − سحب بضاعة. السحب من فلوس البضاعة مش بيقلل الربح.</div>'
+  +'<div class="totline">الدرج = مبيعات الشيفت − مصاريفه العادية. سحب البضاعة لا يخصم من درج النهارده.</div>'
+  +'<div class="stats"><div class="stat"><span>إجمالي سحب البضاعة</span><b>'+money(allGoodsDraw)+'</b></div><div class="stat"><span>الإجمالي المتاح من السيستم</span><b>'+money(available)+'</b></div></div><div class="totline">المتاح = إجمالي المبيعات − المصاريف العادية − كل سحب البضاعة، من أول تسجيل على السيستم.</div>'
   +'<div class="row" style="margin-top:10px"><span>سحب من فلوس البضاعة</span><span style="display:flex;gap:6px"><input id="gn" placeholder="بضاعة" style="width:120px"><input class="n" id="ga" type="number" placeholder="المبلغ"><button class="sec" data-addgx="1">سحب</button></span></div>'
   +'<div style="margin-top:10px"><button class="red" data-endshift="1">إنهاء الشيفت</button></div>';
  h+='</div>';
@@ -248,7 +251,7 @@ function vPlaces(){
 function expSum(d){return S.exp.filter(function(e){return!d||day(e.ts)===d}).reduce(function(t,e){return t+e.amt},0)}
 function itemsHtmlH(s){return (s.items||[]).map(function(x,i){return'<div class="row"><span>'+esc(x.name)+' × '+x.q+'</span><span>'+money(x.price*x.q)+' <button class="sec" data-ret="'+s.ts+'|'+i+'">مرتجع 1</button> <button class="red" data-delit="'+s.ts+'|'+i+'">حذف الصنف</button></span></div>'}).join('')}
 function vExp(){
- var h='<div class="card"><b>سحب من فلوس البضاعة</b><p class="muted">فلوس طلعت من الدرج واشتريت بيها بضاعة. بتتخصم من الكاش بس، ومش بتتخصم من الربح تاني لأن البضاعة بتتحسب تكلفة وقت البيع.</p><div class="row"><input id="gn" placeholder="بضاعة اشتريتها (اختياري)"><input class="n" id="ga" type="number" placeholder="المبلغ"><button class="grn" data-addgx="1">سحب</button></div><p class="muted">لو البضاعة دخلت المخزن، سجّلها كمان من «وارد +» في تبويب المخزن عشان الكمية تتظبط.</p></div>';
+ var h='<div class="card"><b>سحب من فلوس البضاعة</b><p class="muted">سحب من إجمالي الفلوس اللي طلعها السيستم، مش من درج النهارده. مش بيقلل الربح تاني لأن البضاعة بتتحسب تكلفة وقت البيع.</p><div class="row"><input id="gn" placeholder="بضاعة اشتريتها (اختياري)"><input class="n" id="ga" type="number" placeholder="المبلغ"><button class="grn" data-addgx="1">سحب</button></div><p class="muted">لو البضاعة دخلت المخزن، سجّلها كمان من «وارد +» في تبويب المخزن عشان الكمية تتظبط.</p></div>';
  h+='<div class="card"><b>مصروف عادي</b><p class="muted">كهربا، عامل، إيجار... ده بيتخصم من الربح.</p><div class="row"><input id="en" placeholder="البند (مثلا: كهربا، عامل)"><input class="n" id="ea" type="number" placeholder="المبلغ"><button class="grn" data-addexp="1">أضف</button></div></div>';
  var ds={};S.exp.forEach(function(e){ds[day(e.ts)]=1});
  var keys=Object.keys(ds).sort().reverse();
@@ -301,7 +304,7 @@ function vRep(){
  var accLine=accTot()>0?'<div class="card"><div class="sect"><b>علي الحساب (لسه مش محصل)</b><span class="badge">'+accCnt()+' شخص</span></div><div class="row"><b>الإجمالي</b><span class="big">'+money(accTot())+'</span></div><p class="muted">ده مش داخل في مبيعات ولا أرباح أي يوم لسه، هيدخل يوم ما يتدفع.</p></div>':'';
  if(!ds.length)return accLine+'<p class="muted">مفيش مبيعات لسه.</p>';
  function st(l,v,big){return'<div class="stat"><span>'+l+'</span><b'+(big?' style="color:#4ade80"':'')+'>'+money(v)+'</b></div>'}
- function calc(L,E){var r=repData(L),ex=expIn(E,false),gd=expIn(E,true);return{r:r,ex:ex,gex:gd,profit:r.tot-r.cost,net:r.tot-r.cost-ex,cash:r.tot-ex-gd}}
+ function calc(L,E){var r=repData(L),ex=expIn(E,false),gd=expIn(E,true);return{r:r,ex:ex,gex:gd,profit:r.tot-r.cost,net:r.tot-r.cost-ex,cash:r.tot-ex}}
  var h=accLine+anCard(),months={};
  ds.forEach(function(d){var m=d.slice(0,7);(months[m]=months[m]||{L:[],E:[]});months[m].L=months[m].L.concat(dm[d].L);months[m].E=months[m].E.concat(dm[d].E)});
  var mnet={};Object.keys(months).forEach(function(k){mnet[k]=calc(months[k].L,months[k].E).net});
@@ -317,7 +320,7 @@ function vRep(){
   var disc=o.L.reduce(function(t,s){return t+(s.discount||0)},0);
   var isOpen=repOpen[d]===undefined?(i<2):repOpen[d];
   h+='<details class="card"'+(isOpen?' open':'')+' ontoggle="repOpen[\''+d+'\']=this.open"><summary style="cursor:pointer;font-weight:700;font-size:16px">'+d+' <span class="badge">صافي '+money(c.net)+'</span></summary>';
-  h+='<div class="stats s7">'+st('إجمالي المبيعات',r.tot)+st('البضاعة',r.cost)+st('الربح',c.profit)+st('المصاريف',c.ex)+st('من فلوس البضاعة',c.gex)+st('صافي الربح',c.net,1)+st('المفروض في الدرج',c.cash)+'</div>';
+  h+='<div class="stats s7">'+st('إجمالي المبيعات',r.tot)+st('البضاعة',r.cost)+st('الربح',c.profit)+st('المصاريف',c.ex)+st('من فلوس البضاعة',c.gex)+st('صافي الربح',c.net,1)+st('المفروض في الدرج',c.cash)+'</div><div class="totline">الإجمالي المتاح من السيستم حتى نهاية الشهر: '+money(availableThrough(m+'-99'))+'</div>';
   h+='<div class="sect" style="margin-top:12px"><b>الأصناف</b><span class="badge">'+r.q+' قطعة</span></div>';
   if(names.length){h+='<div class="soldwrap"><table class="sold"><thead><tr><th>الصنف</th><th>الكمية</th><th>الربح</th><th>الإجمالي</th></tr></thead><tbody>'+names.map(function(n){return'<tr><td>'+esc(n)+'</td><td class="q">'+r.by[n].q+'</td><td>'+money(pr[n])+'</td><td>'+money(r.by[n].t)+'</td></tr>'}).join('')+'</tbody><tfoot><tr><th>الإجمالي</th><th>'+r.q+'</th><th>'+money(c.profit+disc)+'</th><th>'+money(r.tot+disc)+'</th></tr></tfoot></table></div>';
    if(disc)h+='<div class="totline">خصومات: '+money(disc)+' (محسوبة في إجمالي المبيعات فوق)</div>'}
