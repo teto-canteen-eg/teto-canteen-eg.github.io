@@ -27,6 +27,7 @@ input.n{width:80px}
 .tabs button{padding:8px 10px;background:#1e293b;border:1px solid #334155;font-size:14px}.tabs button.on{background:#06b6d4;color:#042}
 .muted{opacity:.7;font-size:13px}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:8px}
+.stats.s7{grid-template-columns:repeat(auto-fit,minmax(112px,1fr))}
 .stat{background:#0f172a;border:1px solid #334155;border-radius:10px;padding:8px 10px}
 .stat span{display:block;font-size:12px;opacity:.7;margin-bottom:2px}
 .stat b{font-size:18px;color:#22d3ee;font-weight:700}
@@ -172,7 +173,7 @@ function vSell(){
  var r=todayStats(),ex=shExp(),gx=shGoods(),net=r.tot-r.cost-ex;
  var hid=!!S.hideShift;
  var h='<div class="card"><div class="sect"><b>الشيفت الحالي (النهارده)</b><button class="sec eye" data-shifthide="1" aria-label="'+(hid?'إظهار الشيفت':'إخفاء الشيفت')+'" title="'+(hid?'إظهار':'إخفاء')+'">'+eyeIcon(!hid)+'</button></div>';
- if(!hid)h+='<div class="stats">'
+ if(!hid)h+='<div class="stats s7">'
   +'<div class="stat"><span>المبيعات</span><b>'+money(r.tot)+'</b></div>'
   +'<div class="stat"><span>الربح</span><b>'+money(r.tot-r.cost)+'</b></div>'
   +'<div class="stat"><span>تكلفة البضاعة</span><b>'+money(r.cost)+'</b></div>'
@@ -316,7 +317,7 @@ function vRep(){
   var disc=o.L.reduce(function(t,s){return t+(s.discount||0)},0);
   var isOpen=repOpen[d]===undefined?(i<2):repOpen[d];
   h+='<details class="card"'+(isOpen?' open':'')+' ontoggle="repOpen[\''+d+'\']=this.open"><summary style="cursor:pointer;font-weight:700;font-size:16px">'+d+' <span class="badge">صافي '+money(c.net)+'</span></summary>';
-  h+='<div class="stats">'+st('إجمالي المبيعات',r.tot)+st('البضاعة',r.cost)+st('الربح',c.profit)+st('المصاريف',c.ex)+st('من فلوس البضاعة',c.gex)+st('صافي الربح',c.net,1)+st('المفروض في الدرج',c.cash)+'</div>';
+  h+='<div class="stats s7">'+st('إجمالي المبيعات',r.tot)+st('البضاعة',r.cost)+st('الربح',c.profit)+st('المصاريف',c.ex)+st('من فلوس البضاعة',c.gex)+st('صافي الربح',c.net,1)+st('المفروض في الدرج',c.cash)+'</div>';
   h+='<div class="sect" style="margin-top:12px"><b>الأصناف</b><span class="badge">'+r.q+' قطعة</span></div>';
   if(names.length){h+='<div class="soldwrap"><table class="sold"><thead><tr><th>الصنف</th><th>الكمية</th><th>الربح</th><th>الإجمالي</th></tr></thead><tbody>'+names.map(function(n){return'<tr><td>'+esc(n)+'</td><td class="q">'+r.by[n].q+'</td><td>'+money(pr[n])+'</td><td>'+money(r.by[n].t)+'</td></tr>'}).join('')+'</tbody><tfoot><tr><th>الإجمالي</th><th>'+r.q+'</th><th>'+money(c.profit+disc)+'</th><th>'+money(r.tot+disc)+'</th></tr></tfoot></table></div>';
    if(disc)h+='<div class="totline">خصومات: '+money(disc)+' (محسوبة في إجمالي المبيعات فوق)</div>'}
