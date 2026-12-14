@@ -59,7 +59,7 @@ if(!S)S={menu:MENU0,open:{},log:[],barcodes:{},nextId:100};
 if(!S.exp)S.exp=[];
 if(!S.shifts)S.shifts=[];if(!S.shiftAt)S.shiftAt=0;
 if(typeof S.hideShift==='undefined')S.hideShift=0;
-if(!S.stock)S.stock={};if(!S.counts)S.counts=[];
+if(!S.stock)S.stock={};if(!S.counts)S.counts=[];if(!S.buy)S.buy=[];
 if(!S.recipes)S.recipes={};
 if(!S.acc)S.acc=[];if(!S.accSeq)S.accSeq=0;
 if(S.moved){delete S.moved;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
@@ -153,6 +153,7 @@ function itemsHtml(its){return its.map(function(x){return'<div class="row"><span
 function todayStats(){var L=S.log.filter(function(s){return day(s.ts)===day(Date.now())&&s.ts>(S.shiftAt||0)});return repData(L)}
 function isG(e){return !!(e&&e.g)}
 function expIn(L,g){return (L||[]).filter(function(e){return isG(e)===!!g}).reduce(function(t,e){return t+e.amt},0)}
+function inSum(match){return (S.buy||[]).filter(function(b){return match(day(b.ts))}).reduce(function(t,b){return t+(b.c||0)*(b.q||0)},0)}
 function shExpL(){return S.exp.filter(function(e){return day(e.ts)===day(Date.now())&&e.ts>(S.shiftAt||0)})}
 function shExp(){return expIn(shExpL(),false)}
 function shGoods(){return expIn(shExpL(),true)}
@@ -307,17 +308,19 @@ function vRep(){
  var mnet={};Object.keys(months).forEach(function(k){mnet[k]=calc(months[k].L,months[k].E).net});
  Object.keys(months).sort().reverse().forEach(function(m){
   var c=calc(months[m].L,months[m].E);
+  var gInM=inSum(function(dd){return dd.slice(0,7)===m});
   var pmk=prevYM(m),pmn=mnet[pmk],dlt=pmn?((c.net-pmn)/pmn*100):null;
-  h+='<div class="card"><div class="sect"><b>ملخص شهر '+m+'</b><span class="badge">'+c.r.q+' قطعة</span></div><div class="stats">'+st('إجمالي المبيعات',c.r.tot)+st('فلوس البضاعة',c.r.cost-c.gex)+st('الربح',c.profit)+st('المصاريف',c.ex)+st('من فلوس البضاعة',c.gex)+st('صافي الربح',c.net,1)+'</div><div class="totline">فلوس البضاعة = تكلفة البضاعة '+money(c.r.cost)+' − سحوبات البضاعة '+money(c.gex)+'</div>'+(dlt===null?'':'<div class="totline">'+(dlt>=0?'▲ +':'▼ ')+dlt.toFixed(1)+'% عن '+pmk+'</div>')+'</div>'});
+  h+='<div class="card"><div class="sect"><b>ملخص شهر '+m+'</b><span class="badge">'+c.r.q+' قطعة</span></div><div class="stats">'+st('إجمالي المبيعات',c.r.tot)+st('فلوس البضاعة',c.r.cost+gInM-c.gex)+st('الربح',c.profit)+st('المصاريف',c.ex)+st('من فلوس البضاعة',c.gex)+st('صافي الربح',c.net,1)+'</div><div class="totline">فلوس البضاعة = تكلفة البضاعة '+money(c.r.cost)+' + قيمة الوارد '+money(gInM)+' − سحوبات البضاعة '+money(c.gex)+'</div>'+(dlt===null?'':'<div class="totline">'+(dlt>=0?'▲ +':'▼ ')+dlt.toFixed(1)+'% عن '+pmk+'</div>')+'</div>'});
  h+='<h3 style="margin:16px 4px 4px">التقرير اليومي</h3>';
  ds.forEach(function(d,i){
   var o=dm[d],c=calc(o.L,o.E),r=c.r;
+  var gInD=inSum(function(dd){return dd===d});
   var names=Object.keys(r.by).sort(function(a,b){return r.by[b].t-r.by[a].t});
   var pr={};o.L.forEach(function(s){(s.items||[]).forEach(function(x){pr[x.name]=(pr[x.name]||0)+(x.price-(x.cost||0))*x.q})});
   var disc=o.L.reduce(function(t,s){return t+(s.discount||0)},0);
   var isOpen=repOpen[d]===undefined?(i<2):repOpen[d];
   h+='<details class="card"'+(isOpen?' open':'')+' ontoggle="repOpen[\''+d+'\']=this.open"><summary style="cursor:pointer;font-weight:700;font-size:16px">'+d+' <span class="badge">صافي '+money(c.net)+'</span></summary>';
-  h+='<div class="stats s7">'+st('إجمالي المبيعات',r.tot)+st('فلوس البضاعة',r.cost-c.gex)+st('الربح',c.profit)+st('المصاريف',c.ex)+st('من فلوس البضاعة',c.gex)+st('صافي الربح',c.net,1)+st('المفروض في الدرج',c.cash)+'</div><div class="totline">فلوس البضاعة = تكلفة البضاعة '+money(r.cost)+' − سحوبات البضاعة '+money(c.gex)+'</div>';
+  h+='<div class="stats s7">'+st('إجمالي المبيعات',r.tot)+st('فلوس البضاعة',r.cost+gInD-c.gex)+st('الربح',c.profit)+st('المصاريف',c.ex)+st('من فلوس البضاعة',c.gex)+st('صافي الربح',c.net,1)+st('المفروض في الدرج',c.cash)+'</div><div class="totline">فلوس البضاعة = تكلفة البضاعة '+money(r.cost)+' + قيمة الوارد '+money(gInD)+' − سحوبات البضاعة '+money(c.gex)+'</div>';
   h+='<div class="sect" style="margin-top:12px"><b>الأصناف</b><span class="badge">'+r.q+' قطعة</span></div>';
   if(names.length){h+='<div class="soldwrap"><table class="sold"><thead><tr><th>الصنف</th><th>الكمية</th><th>الربح</th><th>الإجمالي</th></tr></thead><tbody>'+names.map(function(n){return'<tr><td>'+esc(n)+'</td><td class="q">'+r.by[n].q+'</td><td>'+money(pr[n])+'</td><td>'+money(r.by[n].t)+'</td></tr>'}).join('')+'</tbody><tfoot><tr><th>الإجمالي</th><th>'+r.q+'</th><th>'+money(c.profit+disc)+'</th><th>'+money(r.tot+disc)+'</th></tr></tfoot></table></div>';
    if(disc)h+='<div class="totline">خصومات: '+money(disc)+' (محسوبة في إجمالي المبيعات فوق)</div>'}
@@ -409,7 +412,7 @@ document.getElementById('app').onclick=function(e){
  else if(g('data-delexp')){if(confirm('تحذف المصروف ده؟')){S.exp=S.exp.filter(function(e){return String(e.ts)!==g('data-delexp')});save();render()}}
  else if(g('data-rm')){if(confirm('تحذف الصنف؟')){S.menu=S.menu.filter(function(m){return m.id!==+g('data-rm')});save();render()}}
  else if(g('data-new')){var nn=document.getElementById('nn').value.trim(),np=+document.getElementById('np').value;if(!nn||!np)return;S.menu.push({id:S.nextId++,name:nn,cat:document.getElementById('nc').value,price:np,cost:+document.getElementById('nco').value||0});save();render()}
- else if(g('data-in')){var idI=+g('data-in'),mI=item(idI);if(!mI)return;var cur=stk(idI);var w=prompt('وارد "'+mI.name+'"\nاكتب الكمية اللي دخلت المخزون:'+(cur==null?'':' (موجود حاليا '+cur+')'));if(w==null)return;var wn=parseInt(w,10);if(!(wn>0)){alert('اكتب رقم صحيح');return}S.stock[idI]=(cur==null?0:cur)+wn;
+ else if(g('data-in')){var idI=+g('data-in'),mI=item(idI);if(!mI)return;var cur=stk(idI);var w=prompt('وارد "'+mI.name+'"\nاكتب الكمية اللي دخلت المخزون:'+(cur==null?'':' (موجود حاليا '+cur+')'));if(w==null)return;var wn=parseInt(w,10);if(!(wn>0)){alert('اكتب رقم صحيح');return}S.stock[idI]=(cur==null?0:cur)+wn;S.buy.push({ts:Date.now(),id:idI,q:wn,c:(mI.cost||0)});
   save();render()}
  else if(g('data-untrk')){var idU=+g('data-untrk');if(confirm('إيقاف تتبع مخزون "'+item(idU).name+'"؟ الكمية هتتمسح من السيستم ومش هيتنقص مع البيع.')){delete S.stock[idU];save();render()}}
  else if(g('data-count')){
