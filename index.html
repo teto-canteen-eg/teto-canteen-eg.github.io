@@ -62,7 +62,7 @@ var S;
 try{S=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){S=null}
 if(!S)S={menu:MENU0,open:{},log:[],barcodes:{},nextId:100};
 if(!S.exp)S.exp=[];
-var MENU_ROWS=[[1,2,3],[4,5,6,7,8,101,102,103,104,105,106,107,16,18],[108,109,14,17,15,100],[110,9,112,10,111],[11,12]];
+var MENU_ROWS=[[1,2,3,101,103],[4,5,6,7,8,102,104,105,106,107,16,18],[108,109,14,17,15,100],[110,9,112,10,111],[11,12]];
 function menuRows(list){var used={},rows=[];(MENU_ROWS||[]).forEach(function(ids){var sel=[];ids.forEach(function(id){var f=list.filter(function(x){return x.id===id})[0];if(f&&!used[f.id]){used[f.id]=1;sel.push(f)}});if(sel.length)rows.push(sel)});var rest=list.filter(function(x){return !used[x.id]});if(rest.length)rows.push(rest);return rows}
 if(!S.shifts)S.shifts=[];if(!S.shiftAt)S.shiftAt=0;
 if(typeof S.hideShift==='undefined')S.hideShift=0;
@@ -350,7 +350,7 @@ function csv(){
  return'\ufeff'+rows.map(function(r){return r.map(function(c){return'"'+String(c).replace(/"/g,'""')+'"'}).join(',')}).join('\n')}
 function dl(name,text,type){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:type}));a.download=name;a.click()}
 function vBk(){
- return'<div class="card"><b>النسخ على السحابة</b> <span class="muted" style="font-size:12px">نسخة الموقع 4.5</span><p style="margin:6px 0">كل تعديل بيتحفظ على السحابة لوحده، والسحابة بتحتفظ بآخر 60 نسخة. لو حصلت مشكلة تقدر ترجع أي نسخة من هنا.</p><button data-bkl="1">النسخ المحفوظة على السحابة</button> <button data-bkr="1">استرجاع آخر نسخة</button></div>'+
+ return'<div class="card"><b>النسخ على السحابة</b> <span class="muted" style="font-size:12px">نسخة الموقع 4.6</span><p style="margin:6px 0">كل تعديل بيتحفظ على السحابة لوحده، والسحابة بتحتفظ بآخر 60 نسخة. لو حصلت مشكلة تقدر ترجع أي نسخة من هنا.</p><button data-bkl="1">النسخ المحفوظة على السحابة</button> <button data-bkr="1">استرجاع آخر نسخة</button></div>'+
  '<div class="card"><b>الحفظ</b><p>كل حاجة بتتحفظ تلقائي في المتصفح ده على اللابتوب بعد كل عملية. لو مسحت بيانات المتصفح هتضيع، فاعمل نسخة احتياطية كل كام يوم.</p><button data-bk="1">تحميل نسخة احتياطية</button> <button data-csv="1">تحميل المبيعات (شيت Excel/CSV)</button> <button data-copy="1">نسخ مبيعات النهارده</button></p><div style="margin-top:14px;border-top:1px solid #ccc;padding-top:10px"><b>تصفير</b><p class="muted">بيمسح المبيعات والتاريخ والتقارير والمصاريف والشيفتات. الأسعار والأصناف والمخزون وعلي الحساب بيفضلوا. بينزل نسخة احتياطية الأول.</p><button class="red" data-reset="1">تصفير المبيعات والتقارير والتاريخ</button></div><p><p>استرجاع نسخة:</p><input type="file" id="rf" accept=".json"></div>'}
 function stockPieces(){var n=0;S.menu.forEach(function(m){if(recipeOf(m.id))return;var q=stk(m.id);if(q!=null)n+=q});return n}
 function vStock(){
