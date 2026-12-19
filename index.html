@@ -350,7 +350,7 @@ function csv(){
  return'\ufeff'+rows.map(function(r){return r.map(function(c){return'"'+String(c).replace(/"/g,'""')+'"'}).join(',')}).join('\n')}
 function dl(name,text,type){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:type}));a.download=name;a.click()}
 function vBk(){
- return'<div class="card"><b>النسخ على السحابة</b> <span class="muted" style="font-size:12px">نسخة الموقع 4.7</span><p style="margin:6px 0">كل تعديل بيتحفظ على السحابة لوحده، والسحابة بتحتفظ بآخر 60 نسخة. لو حصلت مشكلة تقدر ترجع أي نسخة من هنا.</p><button data-bkl="1">النسخ المحفوظة على السحابة</button> <button data-bkr="1">استرجاع آخر نسخة</button></div>'+
+ return'<div class="card"><b>النسخ على السحابة</b> <span class="muted" style="font-size:12px">نسخة الموقع 4.8</span><p style="margin:6px 0">كل تعديل بيتحفظ على السحابة لوحده، والسحابة بتحتفظ بآخر 60 نسخة. لو حصلت مشكلة تقدر ترجع أي نسخة من هنا.</p><button data-bkl="1">النسخ المحفوظة على السحابة</button> <button data-bkr="1">استرجاع آخر نسخة</button></div>'+
  '<div class="card"><b>الحفظ</b><p>كل حاجة بتتحفظ تلقائي في المتصفح ده على اللابتوب بعد كل عملية. لو مسحت بيانات المتصفح هتضيع، فاعمل نسخة احتياطية كل كام يوم.</p><button data-bk="1">تحميل نسخة احتياطية</button> <button data-csv="1">تحميل المبيعات (شيت Excel/CSV)</button> <button data-copy="1">نسخ مبيعات النهارده</button></p><div style="margin-top:14px;border-top:1px solid #ccc;padding-top:10px"><b>تصفير</b><p class="muted">بيمسح المبيعات والتاريخ والتقارير والمصاريف والشيفتات. الأسعار والأصناف والمخزون وعلي الحساب بيفضلوا. بينزل نسخة احتياطية الأول.</p><button class="red" data-reset="1">تصفير المبيعات والتقارير والتاريخ</button></div><p><p>استرجاع نسخة:</p><input type="file" id="rf" accept=".json"></div>'}
 function stockPieces(){var n=0;S.menu.forEach(function(m){if(recipeOf(m.id))return;var q=stk(m.id);if(q!=null)n+=q});return n}
 function vStock(){
@@ -573,8 +573,9 @@ function publish(){
   }).catch(function(){P.busy=false;syErr()});
 }
 function onlyStockChanged(){
-  if(!P.last)return false;
-  var r=null;try{r=JSON.parse(P.last)}catch(e){return false}
+  var r=null;
+  if(P.last){try{r=JSON.parse(P.last)}catch(e){r=null}}
+  if(!r)r=P.remote;
   if(!r)return false;
   var keys=['log','buy','menu','acc','shifts','counts'];
   for(var i=0;i<keys.length;i++){var k=keys[i];if(JSON.stringify(r[k]||null)!==JSON.stringify(S[k]||null))return false}
