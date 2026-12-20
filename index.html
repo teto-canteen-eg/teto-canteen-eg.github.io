@@ -161,6 +161,14 @@ function todayStats(){var L=S.log.filter(function(s){return day(s.ts)===day(Date
 function isG(e){return !!(e&&e.g)}
 function expIn(L,g){return (L||[]).filter(function(e){return isG(e)===!!g}).reduce(function(t,e){return t+e.amt},0)}
 function inSum(match){return (S.buy||[]).filter(function(b){return match(day(b.ts))}).reduce(function(t,b){return t+(b.c||0)*(b.q||0)},0)}
+function gpSum(keep){var cost=0,gIn=0,gex=0;
+ (S.log||[]).forEach(function(e){if(!keep(e.ts))return;cost+=(e.items||[]).reduce(function(t,x){return t+((x.cost||0)*(x.q||0))},0)});
+ (S.buy||[]).forEach(function(b){if(!keep(b.ts))return;gIn+=((b.c||0)*(b.q||0))});
+ (S.exp||[]).forEach(function(x){if(!isG(x))return;if(!keep(x.ts))return;gex+=x.amt});
+ return {cost:cost,gIn:gIn,gex:gex,pot:cost+gIn-gex}}
+function goodsPotBefore(ts){return gpSum(function(t){return t<ts})}
+function goodsPotThruDay(d){return gpSum(function(t){return day(t)<=d})}
+function lastGoodsWithdrawal(){var last=null;(S.exp||[]).forEach(function(x){if(isG(x)&&(!last||x.ts>last.ts))last=x});return last}
 function shExpL(){return S.exp.filter(function(e){return day(e.ts)===day(Date.now())&&e.ts>(S.shiftAt||0)})}
 function shExp(){return expIn(shExpL(),false)}
 function shGoods(){return expIn(shExpL(),true)}
@@ -313,23 +321,32 @@ function vRep(){
  function st(l,v,big){return'<div class="stat"><span>'+l+'</span><b'+(big?' style="color:#4ade80"':'')+'>'+money(v)+'</b></div>'}
  function calc(L,E){var r=repData(L),ex=expIn(E,false),gd=expIn(E,true);return{r:r,ex:ex,gex:gd,profit:r.tot-r.cost,net:r.tot-r.cost-ex,cash:r.tot-ex-gd}}
  var h=accLine+anCard(),months={};
+ var gpAll=gpSum(function(){return true}),gxLast=lastGoodsWithdrawal();
+ var gxDay=gxLast?day(gxLast.ts):null,gxDayAmt=0,gxFirstTs=null;
+ (S.exp||[]).forEach(function(x){if(!isG(x)||day(x.ts)!==gxDay)return;gxDayAmt+=x.amt;if(gxFirstTs===null||x.ts<gxFirstTs)gxFirstTs=x.ts});
+ var gpBefore=gxFirstTs!==null?goodsPotBefore(gxFirstTs):null;
+ h+='<div class="card"><div class="sect"><b>فلوس البضاعة — الرصيد الحالي</b><span class="badge">'+money(gpAll.pot)+'</span></div><div class="stats">'+st('الرصيد الحالي',gpAll.pot,1)+st('تكلفة البضاعة المباعة',gpAll.cost)+st('قيمة الوارد',gpAll.gIn)+st('السحوبات',gpAll.gex)+'</div>'
+  +'<div class="totline">الرصيد = تكلفة المباع '+money(gpAll.cost)+' + قيمة الوارد '+money(gpAll.gIn)+' − السحوبات '+money(gpAll.gex)+' = <b>'+money(gpAll.pot)+'</b></div>'
+  +(gxLast?'<div class="totline">آخر سحب: '+money(gxDayAmt)+' يوم '+gxDay+' — الرصيد كان قبله <b>'+money(gpBefore.pot)+'</b> وبقى <b>'+money(gpAll.pot)+'</b> (نقص '+money(gxDayAmt)+')</div>':'<div class="totline">مفيش سحوبات من فلوس البضاعة لسه.</div>')
+  +'</div>';
  ds.forEach(function(d){var m=d.slice(0,7);(months[m]=months[m]||{L:[],E:[]});months[m].L=months[m].L.concat(dm[d].L);months[m].E=months[m].E.concat(dm[d].E)});
  var mnet={};Object.keys(months).forEach(function(k){mnet[k]=calc(months[k].L,months[k].E).net});
  Object.keys(months).sort().reverse().forEach(function(m){
   var c=calc(months[m].L,months[m].E);
   var gInM=inSum(function(dd){return dd.slice(0,7)===m});
   var pmk=prevYM(m),pmn=mnet[pmk],dlt=pmn?((c.net-pmn)/pmn*100):null;
-  h+='<div class="card"><div class="sect"><b>ملخص شهر '+m+'</b><span class="badge">'+c.r.q+' قطعة</span></div><div class="stats">'+st('إجمالي المبيعات',c.r.tot)+st('فلوس البضاعة',c.r.cost+gInM-c.gex)+st('الربح',c.profit)+st('المصاريف',c.ex)+st('من فلوس البضاعة',c.gex)+st('صافي الربح',c.net,1)+'</div><div class="totline">فلوس البضاعة = تكلفة البضاعة '+money(c.r.cost)+' + قيمة الوارد '+money(gInM)+' − سحوبات البضاعة '+money(c.gex)+'</div>'+(dlt===null?'':'<div class="totline">'+(dlt>=0?'▲ +':'▼ ')+dlt.toFixed(1)+'% عن '+pmk+'</div>')+'</div>'});
+  var mDays=ds.filter(function(dd){return dd.slice(0,7)===m}),gpM=goodsPotThruDay(mDays[0]);
+  h+='<div class="card"><div class="sect"><b>ملخص شهر '+m+'</b><span class="badge">'+c.r.q+' قطعة</span></div><div class="stats">'+st('إجمالي المبيعات',c.r.tot)+st('رصيد فلوس البضاعة',gpM.pot)+st('الربح',c.profit)+st('المصاريف',c.ex)+st('من فلوس البضاعة',c.gex)+st('صافي الربح',c.net,1)+'</div><div class="totline">رصيد فلوس البضاعة آخر الشهر = تكلفة المباع حتى '+mDays[0]+' '+money(gpM.cost)+' + الوارد '+money(gpM.gIn)+' − السحوبات '+money(gpM.gex)+' = <b>'+money(gpM.pot)+'</b></div>'+(dlt===null?'':'<div class="totline">'+(dlt>=0?'▲ +':'▼ ')+dlt.toFixed(1)+'% عن '+pmk+'</div>')+'</div>'});
  h+='<h3 style="margin:16px 4px 4px">التقرير اليومي</h3>';
  ds.forEach(function(d,i){
   var o=dm[d],c=calc(o.L,o.E),r=c.r;
-  var gInD=inSum(function(dd){return dd===d});
+  var gInD=inSum(function(dd){return dd===d}),gpD=goodsPotThruDay(d);
   var names=Object.keys(r.by).sort(function(a,b){return r.by[b].t-r.by[a].t});
   var pr={};o.L.forEach(function(s){(s.items||[]).forEach(function(x){pr[x.name]=(pr[x.name]||0)+(x.price-(x.cost||0))*x.q})});
   var disc=o.L.reduce(function(t,s){return t+(s.discount||0)},0);
   var isOpen=repOpen[d]===undefined?(i<2):repOpen[d];
   h+='<details class="card"'+(isOpen?' open':'')+' ontoggle="repOpen[\''+d+'\']=this.open"><summary style="cursor:pointer;font-weight:700;font-size:16px">'+d+' <span class="badge">صافي '+money(c.net)+'</span></summary>';
-  h+='<div class="stats s7">'+st('إجمالي المبيعات',r.tot)+st('فلوس البضاعة',r.cost+gInD-c.gex)+st('الربح',c.profit)+st('المصاريف',c.ex)+st('من فلوس البضاعة',c.gex)+st('صافي الربح',c.net,1)+st('المفروض في الدرج',c.cash)+'</div><div class="totline">فلوس البضاعة = تكلفة البضاعة '+money(r.cost)+' + قيمة الوارد '+money(gInD)+' − سحوبات البضاعة '+money(c.gex)+'</div>'+'<div class="totline">الدرج = المبيعات '+money(r.tot)+' − المصاريف '+money(c.ex)+' − سحب البضاعة '+money(c.gex)+' = <b>'+money(c.cash)+'</b>'+(c.cash<0?' (بالسالب: السحب أكبر من كاش اليوم، والفرق جاي من كاش شيفتات قبل كده)':'')+'</div>';
+  h+='<div class="stats s7">'+st('إجمالي المبيعات',r.tot)+st('رصيد فلوس البضاعة',gpD.pot)+st('الربح',c.profit)+st('المصاريف',c.ex)+st('من فلوس البضاعة',c.gex)+st('صافي الربح',c.net,1)+st('المفروض في الدرج',c.cash)+'</div><div class="totline">رصيد فلوس البضاعة بعد اليوم = تكلفة المباع حتى اليوم '+money(gpD.cost)+' + الوارد '+money(gpD.gIn)+' − السحوبات '+money(gpD.gex)+' = <b>'+money(gpD.pot)+'</b> · حركة اليوم: تكلفة '+money(r.cost)+' + وارد '+money(gInD)+' − سحب '+money(c.gex)+'</div>'+'<div class="totline">الدرج = المبيعات '+money(r.tot)+' − المصاريف '+money(c.ex)+' − سحب البضاعة '+money(c.gex)+' = <b>'+money(c.cash)+'</b>'+(c.cash<0?' (بالسالب: السحب أكبر من كاش اليوم، والفرق جاي من كاش شيفتات قبل كده)':'')+'</div>';
   h+='<div class="sect" style="margin-top:12px"><b>الأصناف</b><span class="badge">'+r.q+' قطعة</span></div>';
   if(names.length){h+='<div class="soldwrap"><table class="sold"><thead><tr><th>الصنف</th><th>الكمية</th><th>الربح</th><th>الإجمالي</th></tr></thead><tbody>'+names.map(function(n){return'<tr><td>'+esc(n)+'</td><td class="q">'+r.by[n].q+'</td><td>'+money(pr[n])+'</td><td>'+money(r.by[n].t)+'</td></tr>'}).join('')+'</tbody><tfoot><tr><th>الإجمالي</th><th>'+r.q+'</th><th>'+money(c.profit+disc)+'</th><th>'+money(r.tot+disc)+'</th></tr></tfoot></table></div>';
    if(disc)h+='<div class="totline">خصومات: '+money(disc)+' (محسوبة في إجمالي المبيعات فوق)</div>'}
@@ -350,7 +367,7 @@ function csv(){
  return'\ufeff'+rows.map(function(r){return r.map(function(c){return'"'+String(c).replace(/"/g,'""')+'"'}).join(',')}).join('\n')}
 function dl(name,text,type){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:type}));a.download=name;a.click()}
 function vBk(){
- return'<div class="card"><b>النسخ على السحابة</b> <span class="muted" style="font-size:12px">نسخة الموقع 4.8</span><p style="margin:6px 0">كل تعديل بيتحفظ على السحابة لوحده، والسحابة بتحتفظ بآخر 60 نسخة. لو حصلت مشكلة تقدر ترجع أي نسخة من هنا.</p><button data-bkl="1">النسخ المحفوظة على السحابة</button> <button data-bkr="1">استرجاع آخر نسخة</button></div>'+
+ return'<div class="card"><b>النسخ على السحابة</b> <span class="muted" style="font-size:12px">نسخة الموقع 4.9</span><p style="margin:6px 0">كل تعديل بيتحفظ على السحابة لوحده، والسحابة بتحتفظ بآخر 60 نسخة. لو حصلت مشكلة تقدر ترجع أي نسخة من هنا.</p><button data-bkl="1">النسخ المحفوظة على السحابة</button> <button data-bkr="1">استرجاع آخر نسخة</button></div>'+
  '<div class="card"><b>الحفظ</b><p>كل حاجة بتتحفظ تلقائي في المتصفح ده على اللابتوب بعد كل عملية. لو مسحت بيانات المتصفح هتضيع، فاعمل نسخة احتياطية كل كام يوم.</p><button data-bk="1">تحميل نسخة احتياطية</button> <button data-csv="1">تحميل المبيعات (شيت Excel/CSV)</button> <button data-copy="1">نسخ مبيعات النهارده</button></p><div style="margin-top:14px;border-top:1px solid #ccc;padding-top:10px"><b>تصفير</b><p class="muted">بيمسح المبيعات والتاريخ والتقارير والمصاريف والشيفتات. الأسعار والأصناف والمخزون وعلي الحساب بيفضلوا. بينزل نسخة احتياطية الأول.</p><button class="red" data-reset="1">تصفير المبيعات والتقارير والتاريخ</button></div><p><p>استرجاع نسخة:</p><input type="file" id="rf" accept=".json"></div>'}
 function stockPieces(){var n=0;S.menu.forEach(function(m){if(recipeOf(m.id))return;var q=stk(m.id);if(q!=null)n+=q});return n}
 function vStock(){
