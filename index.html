@@ -82,6 +82,10 @@ function sum(a){return(a||[]).reduce(function(t,x){return t+x.price*x.q},0)}
 function money(n){return n+' ج'}
 function num(x){if(x==null)return NaN;var s=String(x).replace(/[\u0660-\u0669]/g,function(d){return String(d.charCodeAt(0)-0x0660)}).replace(/[\u06F0-\u06F9]/g,function(d){return String(d.charCodeAt(0)-0x06F0)}).replace(/[\u066B\u066C,\s]/g,'');if(!s)return NaN;var v=parseFloat(s);return isFinite(v)?v:NaN}
 function item(id){return S.menu.find(function(m){return m.id===id})}
+/* ملاحظة الطلب الجاية من منيو العملاء — بتتحفظ على الجهاز ده بس، مش بتتبعت للسحابة */
+var ORDNOTE_KEY='teto_ord_note_v1';
+function ordNote(p){try{var m=JSON.parse(localStorage.getItem(ORDNOTE_KEY)||'{}');return (m&&m[p])||''}catch(e){return ''}}
+function ordNoteSet(p,n){try{var m=JSON.parse(localStorage.getItem(ORDNOTE_KEY)||'{}')||{};n=String(n||'').replace(/[\r\n]+/g,' ').slice(0,120);if(n)m[p]=n;else delete m[p];localStorage.setItem(ORDNOTE_KEY,JSON.stringify(m))}catch(e){}}
 function stk(id){var q=S.stock[id];return q==null?null:q}
 function stkAdd(id,d){if(!(id>0))return;if(S.stock[id]==null)return;S.stock[id]+=d}
 function recipeOf(id){var r=S.recipes[id];if(!r||!item(r.to))return null;return r}
@@ -131,13 +135,14 @@ function sell(m,price){
  stkOut(m.id,1);save();render()}
 function checkout(pl,discount){
  var its=S.open[pl]||[];if(!its.length)return;
+ ordNoteSet(pl,'');
  var t=sum(its);discount=Math.min(num(discount)||0,t);
  S.log.push({ts:Date.now(),place:pl,items:its,total:t-discount,discount:discount});
  delete S.open[pl];save();render()}
 function moveTab(from,to){
  var its=S.open[from]||[];if(!its.length||!to)return;
  S.open[to]=S.open[to]||[];its.forEach(function(x){var f=S.open[to].find(function(y){return y.id===x.id&&y.price===x.price});if(f)f.q+=x.q;else S.open[to].push(x)});
- delete S.open[from];save();render()}
+ delete S.open[from];if(ordNote(from)){ordNoteSet(to,ordNote(from));ordNoteSet(from,'')}save();render()}
 function moveDevice(from,to){
  if(!from||!to||from===to){alert('اختار الجهاز والمكان الجديد');return}
  var its=S.open[from]||[];
@@ -210,7 +215,7 @@ function vSell(){
  var mlist=S.menu.filter(function(m){return cat==='الكل'||m.cat===cat});
  var mbtn=function(m){var rc=recipeOf(m.id),q=stk(rc?rc.to:m.id);return'<button data-s="'+m.id+'">'+esc(m.name)+'<small>'+m.price+' ج'+(q==null?'':' · '+(rc?esc(item(rc.to).name)+' ':'مخزون ')+q)+(q!=null&&q<=0?' ⚠':'')+'</small></button>'};
  h+='<div class="mgrid">'+menuRows(mlist).map(function(row){return'<div class="mrow">'+row.map(mbtn).join('')+'</div>'}).join('')+'<div class="mrow"><button class="sec" data-custom="1">صنف خاص</button></div></div>';
- if(place&&(S.open[place]||[]).length){var its=S.open[place];h+='<div class="card"><b>حساب '+place+'</b>'+its.map(function(x,i){return'<div class="row"><span>'+esc(x.name)+' × '+x.q+'</span><span>'+money(x.price*x.q)+' <button class="red" data-delo="'+esc(place)+'|'+i+'">حذف</button></span></div>'}).join('')+'<div class="row"><b>الإجمالي</b><span class="big">'+money(sum(its))+'</span></div><div class="row"><span>خصم بالجنيه</span><input class="n" id="disc" type="text" inputmode="decimal" value="'+esc(disc)+'"></div><button class="grn" data-co="'+place+'">حاسب '+place+'</button> <button class="red" data-undo="'+place+'">شيل آخر صنف</button></div>'}
+ if(place&&(S.open[place]||[]).length){var its=S.open[place];h+='<div class="card"><b>حساب '+place+'</b>'+its.map(function(x,i){return'<div class="row"><span>'+esc(x.name)+' × '+x.q+'</span><span>'+money(x.price*x.q)+' <button class="red" data-delo="'+esc(place)+'|'+i+'">حذف</button></span></div>'}).join('')+(ordNote(place)?'<div class="row" style="background:rgba(250,204,21,.14);border:1px solid rgba(250,204,21,.45);border-radius:8px;padding:6px 8px"><span>📝 ملاحظة الطلب: '+esc(ordNote(place))+'</span></div>':'')+'<div class="row"><b>الإجمالي</b><span class="big">'+money(sum(its))+'</span></div><div class="row"><span>خصم بالجنيه</span><input class="n" id="disc" type="text" inputmode="decimal" value="'+esc(disc)+'"></div><button class="grn" data-co="'+place+'">حاسب '+place+'</button> <button class="red" data-undo="'+place+'">شيل آخر صنف</button></div>'}
  if(!place){var cl=S.log.filter(function(z){return !z.place&&day(z.ts)===day(Date.now())&&z.ts>(S.shiftAt||0)}).slice(-5).reverse();if(cl.length)h+='<div class="card"><b>آخر مبيعات الكاش</b>'+cl.map(function(z){return z.items.map(function(x,i){return'<div class="row"><span>'+esc(x.name)+' × '+x.q+'</span><span>'+money(x.price*x.q)+' <button class="red" data-delit="'+z.ts+'|'+i+'">حذف</button></span></div>'}).join('')}).join('')+'</div>'}
  h+='<div class="card"><div class="sect"><b>اللي اتباع النهارده</b>'+(names.length?'<span class="badge">'+names.length+' صنف · '+r.q+' قطعة</span>':'')+'</div>';
  if(names.length){
@@ -373,7 +378,7 @@ function csv(){
  return'\ufeff'+rows.map(function(r){return r.map(function(c){return'"'+String(c).replace(/"/g,'""')+'"'}).join(',')}).join('\n')}
 function dl(name,text,type){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:type}));a.download=name;a.click()}
 function vBk(){
- return'<div class="card"><b>النسخ على السحابة</b> <span class="muted" style="font-size:12px">نسخة الموقع 4.15</span><p style="margin:6px 0">كل تعديل بيتحفظ على السحابة لوحده، والسحابة بتحتفظ بآخر 60 نسخة. لو حصلت مشكلة تقدر ترجع أي نسخة من هنا.</p><button data-bkl="1">النسخ المحفوظة على السحابة</button> <button data-bkr="1">استرجاع آخر نسخة</button></div>'+
+ return'<div class="card"><b>النسخ على السحابة</b> <span class="muted" style="font-size:12px">نسخة الموقع 4.16</span><p style="margin:6px 0">كل تعديل بيتحفظ على السحابة لوحده، والسحابة بتحتفظ بآخر 60 نسخة. لو حصلت مشكلة تقدر ترجع أي نسخة من هنا.</p><button data-bkl="1">النسخ المحفوظة على السحابة</button> <button data-bkr="1">استرجاع آخر نسخة</button></div>'+
  '<div class="card"><b>الحفظ</b><p>كل حاجة بتتحفظ تلقائي في المتصفح ده على اللابتوب بعد كل عملية. لو مسحت بيانات المتصفح هتضيع، فاعمل نسخة احتياطية كل كام يوم.</p><button data-bk="1">تحميل نسخة احتياطية</button> <button data-csv="1">تحميل المبيعات (شيت Excel/CSV)</button> <button data-copy="1">نسخ مبيعات النهارده</button></p><div style="margin-top:14px;border-top:1px solid #ccc;padding-top:10px"><b>تصفير</b><p class="muted">بيمسح المبيعات والتاريخ والتقارير والمصاريف والشيفتات. الأسعار والأصناف والمخزون وعلي الحساب بيفضلوا. بينزل نسخة احتياطية الأول.</p><button class="red" data-reset="1">تصفير المبيعات والتقارير والتاريخ</button></div><p><p>استرجاع نسخة:</p><input type="file" id="rf" accept=".json"></div>'}
 function stockPieces(){var n=0;S.menu.forEach(function(m){if(recipeOf(m.id))return;var q=stk(m.id);if(q!=null)n+=q});return n}
 function vStock(){
@@ -786,6 +791,7 @@ function bootRole(done){
         + '<b style="font-size:16px;color:' + (ok ? '#22d3ee' : '#f87171') + '">' + esc2(o.place) + '</b>'
         + '<span style="color:#94a3b8;font-size:12px">' + hm(o.ts) + '</span></div>'
         + '<div style="font-size:13.5px;color:#e2e8f0;margin:6px 0;line-height:1.8">' + lines + '</div>'
+        + (o.note ? '<div style="font-size:13.5px;color:#fde68a;background:rgba(250,204,21,.12);border:1px solid rgba(250,204,21,.45);border-radius:8px;padding:6px 9px;margin:6px 0;line-height:1.7">📝 ' + esc2(o.note) + '</div>' : '')
         + (o.name ? '<div style="font-size:12px;color:#94a3b8">الاسم: ' + esc2(o.name) + '</div>' : '')
         + '<div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap">'
         + '<span style="font-size:14px;font-weight:700;color:#22d3ee">' + money(ordTotal(o)) + '</span>'
@@ -816,6 +822,7 @@ function bootRole(done){
       else S.open[o.place].push({id:m.id, name:m.name, price:m.price, cost:m.cost, q:q});
       stkOut(m.id, q);
     });
+    if(o.note) ordNoteSet(o.place, o.note);
     pend.splice(i,1); savePend(); saveSeen();
     save(); render();
     try{ place = o.place; tab = 'sell'; render(); }catch(e){}
@@ -848,6 +855,7 @@ function bootRole(done){
       if(!(Date.now() - (o.ts||0) < 3*3600*1000)){ saveSeen(); return }
       if(pend.some(function(x){ return x.id === o.id })){ saveSeen(); return }
       o.ts = o.ts || (m.time ? m.time*1000 : Date.now());
+      o.note = o.note ? String(o.note).replace(/[\r\n]+/g,' ').slice(0,120) : '';
       o.nid = m.id;
       pend.push(o); added++; saveSeen();
     });
