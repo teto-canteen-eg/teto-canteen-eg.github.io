@@ -378,7 +378,7 @@ function csv(){
  return'\ufeff'+rows.map(function(r){return r.map(function(c){return'"'+String(c).replace(/"/g,'""')+'"'}).join(',')}).join('\n')}
 function dl(name,text,type){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:type}));a.download=name;a.click()}
 function vBk(){
- return'<div class="card"><b>النسخ على السحابة</b> <span class="muted" style="font-size:12px">نسخة الموقع 4.17</span><p style="margin:6px 0">كل تعديل بيتحفظ على السحابة لوحده، والسحابة بتحتفظ بآخر 60 نسخة. لو حصلت مشكلة تقدر ترجع أي نسخة من هنا.</p><button data-bkl="1">النسخ المحفوظة على السحابة</button> <button data-bkr="1">استرجاع آخر نسخة</button></div>'+
+ return'<div class="card"><b>النسخ على السحابة</b> <span class="muted" style="font-size:12px">نسخة الموقع 4.18</span><p style="margin:6px 0">كل تعديل بيتحفظ على السحابة لوحده، والسحابة بتحتفظ بآخر 60 نسخة. لو حصلت مشكلة تقدر ترجع أي نسخة من هنا.</p><button data-bkl="1">النسخ المحفوظة على السحابة</button> <button data-bkr="1">استرجاع آخر نسخة</button></div>'+
  '<div class="card"><b>الحفظ</b><p>كل حاجة بتتحفظ تلقائي في المتصفح ده على اللابتوب بعد كل عملية. لو مسحت بيانات المتصفح هتضيع، فاعمل نسخة احتياطية كل كام يوم.</p><button data-bk="1">تحميل نسخة احتياطية</button> <button data-csv="1">تحميل المبيعات (شيت Excel/CSV)</button> <button data-copy="1">نسخ مبيعات النهارده</button></p><div style="margin-top:14px;border-top:1px solid #ccc;padding-top:10px"><b>تصفير</b><p class="muted">بيمسح المبيعات والتاريخ والتقارير والمصاريف والشيفتات. الأسعار والأصناف والمخزون وعلي الحساب بيفضلوا. بينزل نسخة احتياطية الأول.</p><button class="red" data-reset="1">تصفير المبيعات والتقارير والتاريخ</button></div><p><p>استرجاع نسخة:</p><input type="file" id="rf" accept=".json"></div>'}
 function stockPieces(){var n=0;S.menu.forEach(function(m){if(recipeOf(m.id))return;var q=stk(m.id);if(q!=null)n+=q});return n}
 function vStock(){
@@ -786,15 +786,19 @@ function bootRole(done){
   }
 
   /* الرد بيروح على قناة رد خاصة بالطلب — مفيش أي كتابة على بيانات المبيعات */
+  /* كود الطلب اللي الزبون شايفه = آخر 5 حروف من رقم الرسالة على القناة */
+  function ordCode(o){ return String((o && o.nid) || '').slice(-5).toUpperCase() }
+
   function reply(i, text){
     var o = pend[i]; if(!o) return;
-    if(!o.id){ alert('الطلب ده مفيهوش كود'); return }
+    var code = ordCode(o);
+    if(!code){ alert('الطلب ده مفيهوش كود'); return }
     text = String(text||'').replace(/[\r\n]+/g,' ').trim().slice(0,80);
     if(!text) return;
-    fetch('https://ntfy.adminforge.de/teto-reply-' + encodeURIComponent(o.id), {
+    fetch('https://ntfy.adminforge.de/teto-reply-' + encodeURIComponent(code), {
       method:'POST',
       headers:{'Content-Type':'text/plain'},
-      body: JSON.stringify({v:1, oid:o.id, text:text, ts:Date.now()})
+      body: JSON.stringify({v:2, code:code, text:text, ts:Date.now()})
     }).then(function(r){
       if(!r.ok) throw new Error('http ' + r.status);
       o.reply = text; savePend(); renderList();
@@ -817,7 +821,7 @@ function bootRole(done){
       return '<div style="border:1px solid #334155;border-radius:12px;padding:12px;margin-bottom:10px;background:#0f172a">'
         + '<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline">'
         + '<b style="font-size:16px;color:' + (ok ? '#22d3ee' : '#f87171') + '">' + esc2(o.place) + '</b>'
-        + '<span style="color:#94a3b8;font-size:12px">' + hm(o.ts) + '</span></div>'
+        + '<span style="color:#94a3b8;font-size:12px">' + hm(o.ts) + (ordCode(o) ? ' · كود ' + ordCode(o) : '') + '</span></div>'
         + '<div style="font-size:13.5px;color:#e2e8f0;margin:6px 0;line-height:1.8">' + lines + '</div>'
         + (o.note ? '<div style="font-size:13.5px;color:#fde68a;background:rgba(250,204,21,.12);border:1px solid rgba(250,204,21,.45);border-radius:8px;padding:6px 9px;margin:6px 0;line-height:1.7">📝 ' + esc2(o.note) + '</div>' : '')
         + (o.name ? '<div style="font-size:12px;color:#94a3b8">الاسم: ' + esc2(o.name) + '</div>' : '')
