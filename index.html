@@ -378,7 +378,7 @@ function csv(){
  return'\ufeff'+rows.map(function(r){return r.map(function(c){return'"'+String(c).replace(/"/g,'""')+'"'}).join(',')}).join('\n')}
 function dl(name,text,type){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:type}));a.download=name;a.click()}
 function vBk(){
- return'<div class="card"><b>النسخ على السحابة</b> <span class="muted" style="font-size:12px">نسخة الموقع 4.16</span><p style="margin:6px 0">كل تعديل بيتحفظ على السحابة لوحده، والسحابة بتحتفظ بآخر 60 نسخة. لو حصلت مشكلة تقدر ترجع أي نسخة من هنا.</p><button data-bkl="1">النسخ المحفوظة على السحابة</button> <button data-bkr="1">استرجاع آخر نسخة</button></div>'+
+ return'<div class="card"><b>النسخ على السحابة</b> <span class="muted" style="font-size:12px">نسخة الموقع 4.17</span><p style="margin:6px 0">كل تعديل بيتحفظ على السحابة لوحده، والسحابة بتحتفظ بآخر 60 نسخة. لو حصلت مشكلة تقدر ترجع أي نسخة من هنا.</p><button data-bkl="1">النسخ المحفوظة على السحابة</button> <button data-bkr="1">استرجاع آخر نسخة</button></div>'+
  '<div class="card"><b>الحفظ</b><p>كل حاجة بتتحفظ تلقائي في المتصفح ده على اللابتوب بعد كل عملية. لو مسحت بيانات المتصفح هتضيع، فاعمل نسخة احتياطية كل كام يوم.</p><button data-bk="1">تحميل نسخة احتياطية</button> <button data-csv="1">تحميل المبيعات (شيت Excel/CSV)</button> <button data-copy="1">نسخ مبيعات النهارده</button></p><div style="margin-top:14px;border-top:1px solid #ccc;padding-top:10px"><b>تصفير</b><p class="muted">بيمسح المبيعات والتاريخ والتقارير والمصاريف والشيفتات. الأسعار والأصناف والمخزون وعلي الحساب بيفضلوا. بينزل نسخة احتياطية الأول.</p><button class="red" data-reset="1">تصفير المبيعات والتقارير والتاريخ</button></div><p><p>استرجاع نسخة:</p><input type="file" id="rf" accept=".json"></div>'}
 function stockPieces(){var n=0;S.menu.forEach(function(m){if(recipeOf(m.id))return;var q=stk(m.id);if(q!=null)n+=q});return n}
 function vStock(){
@@ -773,6 +773,34 @@ function bootRole(done){
     b.style.display = pend.length ? 'block' : 'none';
   }
 
+  function replyRow(o, i){
+    return '<div style="display:flex;gap:6px;align-items:center;margin-top:10px;flex-wrap:wrap;border-top:1px dashed #334155;padding-top:10px">'
+      + '<span style="font-size:12px;color:#94a3b8">رد للزبون:</span>'
+      + '<button class="sec" data-rep="' + i + '" data-txt="وصل">وصل</button>'
+      + '<button class="sec" data-rep="' + i + '" data-txt="وصل، 5 دقايق">5 دقايق</button>'
+      + '<button class="sec" data-rep="' + i + '" data-txt="وصل، 10 دقايق">10 دقايق</button>'
+      + '<input class="n" data-repi="' + i + '" placeholder="أو اكتب رد" style="flex:1;min-width:80px;padding:6px">'
+      + '<button class="grn" data-reps="' + i + '">ابعت</button>'
+      + '</div>'
+      + (o.reply ? '<div style="font-size:12px;color:#86efac;margin-top:6px">✓ اترد: ' + esc2(o.reply) + '</div>' : '');
+  }
+
+  /* الرد بيروح على قناة رد خاصة بالطلب — مفيش أي كتابة على بيانات المبيعات */
+  function reply(i, text){
+    var o = pend[i]; if(!o) return;
+    if(!o.id){ alert('الطلب ده مفيهوش كود'); return }
+    text = String(text||'').replace(/[\r\n]+/g,' ').trim().slice(0,80);
+    if(!text) return;
+    fetch('https://ntfy.adminforge.de/teto-reply-' + encodeURIComponent(o.id), {
+      method:'POST',
+      headers:{'Content-Type':'text/plain'},
+      body: JSON.stringify({v:1, oid:o.id, text:text, ts:Date.now()})
+    }).then(function(r){
+      if(!r.ok) throw new Error('http ' + r.status);
+      o.reply = text; savePend(); renderList();
+    }).catch(function(){ alert('الرد مابعتش — راجع النت') });
+  }
+
   function renderList(){
     mount();
     var host = document.getElementById('ordList'); if(!host) return;
@@ -797,13 +825,24 @@ function bootRole(done){
         + '<span style="font-size:14px;font-weight:700;color:#22d3ee">' + money(ordTotal(o)) + '</span>'
         + '<span style="flex:1"></span>'
         + '<button class="grn" data-acc="' + i + '"' + (ok ? '' : ' disabled') + '>افتح على ' + esc2(o.place) + '</button>'
-        + '<button class="sec" data-dis="' + i + '">تجاهل</button></div></div>';
+        + '<button class="sec" data-dis="' + i + '">تجاهل</button></div>'
+        + replyRow(o, i) + '</div>';
     }).join('');
     host.querySelectorAll('[data-acc]').forEach(function(b){
       b.onclick = function(){ accept(parseInt(b.dataset.acc,10)) };
     });
     host.querySelectorAll('[data-dis]').forEach(function(b){
       b.onclick = function(){ dismiss(parseInt(b.dataset.dis,10)) };
+    });
+    host.querySelectorAll('[data-rep]').forEach(function(b){
+      b.onclick = function(){ reply(parseInt(b.dataset.rep,10), b.dataset.txt) };
+    });
+    host.querySelectorAll('[data-reps]').forEach(function(b){
+      b.onclick = function(){
+        var i = parseInt(b.dataset.reps,10);
+        var inp = host.querySelector('[data-repi="' + i + '"]');
+        reply(i, inp ? inp.value : '');
+      };
     });
   }
 
